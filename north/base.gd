@@ -1,0 +1,297 @@
+extends RefCounted
+var cost=JSON.parse_string(FileAccess.get_file_as_string("res://base.json"))
+var chosen=0
+var angle=0
+var hover=-1
+var selection=-1
+const cols=20
+var start=Vector2(36,82)
+var pointer=-1
+var wing=false
+var choosing=false
+var bag_page=0
+func point(i):
+ return Vector2(i%20-9.5,floor(i/20.0)-4.5-(15 if i>=200 else 0))*1.52
+func index(i):
+ return (i+200)%300 if wing else i
+func grid(at):
+ if choosing:return -1
+ var v=((at-start)/32).floor()
+ return index(int(v.x+cols*v.y)) if v.x>=0 and v.x<cols and v.y>=0 and v.y<10 else -1
+func find(g,i):
+ return g.extra.blocks.get(str(i))
+func put(g,i):
+ if i<0 or i>=300:return
+ var tile=find(g,i)
+ if tile:
+  selection=i
+  return
+ var key=cost.keys()[chosen]
+ if g.bag["Дерево"]<cost[key]:
+  g.tell("Нужно дерево • "+str(int(cost[key])))
+  return
+ g.bag["Дерево"]-=cost[key]
+ g.extra.blocks[str(i)]={"name":key,"rot":angle,"hp":100,"stock":{},"time":0,"tier":1}
+ selection=i
+ g.store()
+func transfer(g,key,send):
+ var tile=find(g,selection)
+ if not tile:return
+ var a=g.bag if send else tile.stock
+ var b=tile.stock if send else g.bag
+ if send and tile.stock.size()>=20 and not key in tile.stock:return g.tell("Сундук заполнен")
+ var n=min(a.get(key,0),99-b.get(key,0))
+ if n<1:return g.tell("Нет места в стопке")
+ a[key]-=n
+ b[key]=b.get(key,0)+n
+ if a[key]==0 and not send:a.erase(key)
+ g.store()
+func refuel(g):
+ if not g.life.built(g,"Генератор"):return g.tell("Построй или почини генератор")
+ if g.bag.get("Топливо",0)<1:return g.tell("Нужно топливо")
+ g.bag["Топливо"]-=1
+ g.life.s.power_end=maxf(g.life.s.power_end,Time.get_unix_time_from_system())+g.life.config.fuel_seconds
+ g.tell("Генератор работает • новые заказы быстрее")
+ g.store()
+func garden(g,t,now):
+ var cfg=g.life.config
+ if t.time==0:
+  if g.bag.get("Семена",0)<1:return g.tell("Семена можно сделать на верстаке")
+  g.bag["Семена"]-=1
+  t.time=now+cfg.seed_time
+  t.watered=false
+  g.tell("Посеяно • полив ускорит рост")
+ elif t.time<=now:
+  g.add("Ягоды",int(cfg.harvest))
+  g.add("Семена",1)
+  t.time=0
+  g.tell("Ягоды +%d   •   Семена +1"%cfg.harvest)
+ elif t.get("watered",false):g.tell("До урожая %d с"%ceil(t.time-now))
+ elif g.bag.get("Вода",0)<1:g.tell("Для полива нужна вода")
+ else:
+  g.bag["Вода"]-=1
+  t.time=maxf(now,t.time-cfg.water_time)
+  t.watered=true
+  g.tell("Полито • до урожая %d с"%ceil(t.time-now))
+func caption(t,now):
+ if t.hp<=0:return "Разрушено"
+ var left=ceili(t.time-now)
+ match t.name:
+  "Огород":
+   if t.time==0:return "Посеять • 1 семя"
+   if left<=0:return "Собрать урожай"
+   return ("Рост • %d с" if t.get("watered",false) else "Полить • %d с")%left
+  "Колодец","Холодильник":
+   if left>0:return "Ещё %d с"%left
+   return "Набрать воду" if t.name=="Колодец" else "Охладить воду"
+  "Кровать":return "Отдых и привязка"
+  "Генератор":return "Мастерская"
+ return "Использовать"
+func act(g,k):
+ var now=Time.get_unix_time_from_system()
+ if k.begins_with("pick:"):
+  chosen=int(k.substr(5))
+  selection=-1
+  choosing=false
+  return
+ var tile=find(g,selection)
+ match k:
+  "bagpage":bag_page+=1
+  "fuel":return refuel(g)
+  "wing":
+   wing=not wing
+   selection=-1
+   hover=-1
+  "catalog":
+   choosing=not choosing
+   hover=-1
+  "fix":
+   if not tile:return
+   if tile.hp<tile.tier*100:
+    if g.bag["Дерево"]<2:return g.tell("Для ремонта нужно 2 дерева")
+    g.bag["Дерево"]-=2
+    tile.hp=tile.tier*100
+   elif tile.tier<4:
+    var need=["Камень","Металлолом","Железо"][int(tile.tier)-1]
+    if g.bag.get(need,0)<3:
+     g.tell("Нужно ×3 • "+need)
+     return
+    g.bag[need]-=3
+    tile.tier+=1
+    tile.hp=tile.tier*100
+  "prev","next":
+   selection=-1
+   chosen=posmod(chosen+(1 if k=="next" else -1),cost.size())
+  "rotate":
+   if tile:tile.rot=1-int(tile.rot)
+   else:angle=1-angle
+  "remove":
+   if not tile:return
+   if tile.stock.size():return g.tell("Сначала освободи сундук")
+   if tile.name=="Огород" and tile.time>0:return g.tell("Сначала собери урожай")
+   var id=g.life.config.stations.find(tile.name)
+   if id>=0 and g.life.jobs(id).size():return g.tell("Дождись завершения заказов")
+   if selection==g.extra.get("bed",-1):g.extra.erase("bed")
+   g.add("Дерево",floor(cost[tile.name]/2))
+   g.extra.blocks.erase(str(selection))
+   selection=-1
+  "use":
+   if tile and tile.hp<=0:return
+   if not tile:return
+   if tile.name in g.life.config.stations:
+    g.go("craft")
+    g.life.show_station(g,g.life.config.stations.find(tile.name))
+    return
+   match tile.name:
+    "Вольер":
+     g.go("pets")
+     g.pack.command("den")
+    "Кровать":
+     g.hp=g.max_health()
+     g.life.s.energy=100
+     g.extra.bed=selection
+     g.tell("Силы восстановлены • точка возрождения здесь")
+    "Сундук":
+     bag_page=0
+     g.go("chest")
+    "Огород":garden(g,tile,now)
+    "Колодец","Холодильник":
+     if tile.time>now:return g.tell("Ещё %d с"%ceil(tile.time-now))
+     if tile.name=="Колодец":
+      g.add("Вода",3)
+      tile.time=now+120
+      g.tell("Вода +3")
+     else:
+      if not g.life.powered(g):return g.tell("Заправь генератор")
+      if g.bag.get("Вода",0)<1:return g.tell("Нужна вода из колодца")
+      g.bag["Вода"]-=1
+      g.add("Хладогель",1)
+      tile.time=now+g.life.config.fridge_time
+      g.tell("Хладогель +1 • защита от жары")
+    "Лампа":g.tell("Освещение включено" if g.life.powered(g) else "Заправь генератор")
+  _:
+   if k.begins_with("in:"):transfer(g,k.substr(3),true)
+   if k.begins_with("out:"):transfer(g,k.substr(4),false)
+ g.store()
+func draw(g):
+ var w=g.screen.x
+ if g.page=="chest":
+  var stock=find(g,selection).stock
+  for side in 2:
+   var source=g.bag if side==0 else stock
+   var ui=g.ui
+   var width=(w-78.)*.5
+   var x=30+side*(width+18)
+   var tint=ui.MINT if side==0 else ui.AMBER
+   ui.mark("bag" if side==0 else "box",Vector2(x+15,32),29,tint)
+   g.text_b(Vector2(x+40,40),"Рюкзак" if side==0 else "Сундук   %d / 20"%stock.size(),21,g.WHITE)
+   g.label(Vector2(x,93),"Коснись, чтобы положить" if side==0 else "Коснись, чтобы забрать",15,tint)
+   ui.tile(x,106,width,352,ui.GLASS)
+   if not source.values().any(func(v):return v>0):
+    ui.mark("bag" if side==0 else "box",Vector2(x+width/2,250),44,ui.MUTED)
+    g.label(Vector2(x,309),"Пока пусто",16,ui.MUTED,width)
+   var i=0
+   if side==0:
+    var count=0
+    for k in source:
+     if source[k]>0:count+=1
+    var pages=maxi(1,ceili(count/21.0))
+    bag_page%=pages
+    if pages>1:g.btn(243,8,172,"Ещё  %d / %d"%[bag_page+1,pages],"b:bagpage",false,46)
+    i=-21*bag_page
+   for key in source:
+    if source[key]<=0:continue
+    if i<0:
+     i+=1
+     continue
+    if i>=21:break
+    var span=(width-10)/3.
+    var px=x+7+(i%3)*span
+    var py=112+floor(i/3.)*49
+    ui.tile(px,py,span-4,45,ui.PANEL)
+    ui.mark(ui.item_id(key),Vector2(px+17,py+22),24,ui.color(key))
+    var n=14
+    while n>10 and ThemeDB.fallback_font.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x>span-41:n-=1
+    g.label(Vector2(px+33,py+19),key,n,g.WHITE)
+    g.label(Vector2(px+33,py+37),"× %d"%source[key],13,tint)
+    ui.hot(px,py,span-4,45,"b:"+("in:" if side==0 else "out:")+key)
+    i+=1
+  return
+ var now=Time.get_unix_time_from_system()
+ var powered=g.life.powered(g)
+ var left=maxi(0,ceili(g.life.s.power_end-now))
+ g.ui.mark("base",Vector2(47,31),28,g.ui.AMBER)
+ g.text_b(Vector2(70,39),"Убежище",19,g.WHITE)
+ g.ui.mark(g.ui.item_id("Дерево"),Vector2(185,32),21,g.ui.AMBER)
+ g.label(Vector2(201,38),"%d"%g.bag["Дерево"],15,g.GOLD)
+ g.ui.tile(692,74,242,347,g.ui.GLASS)
+ if not choosing:g.ui.tile(30,76,651,331,g.ui.GLASS,g.ui.FAINT)
+ g.btn(316,8,257,("Питание %02d:%02d   +15 мин"%[left/60,left%60]) if powered else "Заправить • 1 топливо","b:fuel",powered,44)
+ g.btn(585,8,267,"На юг  ↓" if wing else "На север  ↑","b:wing",false,44)
+ var x=701
+ var tile=find(g,selection)
+ g.btn(x+69,83,87,"Назад" if choosing else "Все","b:catalog",choosing)
+ if choosing:
+  for j in cost.size():
+   var item=cost.keys()[j]
+   var x0=36+j%4*160
+   var y0=82+j/4*64
+   g.ui.surface(x0,y0,154,57,chosen==j,g.ui.GLASS)
+   var ink=g.INK if chosen==j else g.WHITE
+   icon(g,item,Vector2(x0+8,y0+18),ink)
+   g.label(Vector2(x0+34,y0+23),item,13,ink)
+   g.label(Vector2(x0+34,y0+44),"%d дер."%cost[item],14,g.INK if chosen==j else g.GOLD)
+   g.ui.hot(x0,y0,154,57,"b:pick:"+str(j))
+  return
+ for j in 200:
+  var i=index(j)
+  var p=start+Vector2(j%20,floor(j/20.0))*32
+  var b=find(g,i)
+  g.rect(p,Vector2(31,31),Color("40526d") if b else (Color("20374c") if i>=200 else Color("203a3c")))
+  if j%5==0:g.rect(p,Vector2(1,32),Color("76989e80"))
+  if (j/20)%5==0:g.rect(p,Vector2(32,1),Color("76989e80"))
+  if b:
+   g.rect(p+Vector2(3,3),Vector2(25,3) if b.rot==0 else Vector2(3,25),g.GOLD if b.hp>0 else Color.RED)
+   icon(g,b.name,p+Vector2(6,8),g.WHITE if b.hp>0 else Color("fa614d"))
+  if selection==i or hover==i:g.draw_rect(Rect2(p,Vector2(31,31)),Color.RED if hover==i and (b or g.bag["Дерево"]<cost[cost.keys()[chosen]]) else g.ui.MINT,false,2)
+ var key=cost.keys()[chosen]
+ g.btn(x,83,64,"<","b:prev")
+ g.btn(x+161,83,64,">","b:next")
+ g.label(Vector2(x,168),("%s • %d HP" % [tile.name,tile.hp]) if tile else ("%s • %d дер." % [key,cost[key]]),18,g.GOLD,225)
+ g.btn(x,181,225,"Повернуть","b:rotate")
+ if not tile:
+  g.ui.mark("base",Vector2(x+112,279),36,g.ui.AMBER)
+  g.label(Vector2(x,326),"Выбери клетку на плане",15,g.WHITE,225)
+  g.label(Vector2(x,354),"Построено   %d / 300"%g.extra.blocks.size(),15,g.ui.MUTED,225)
+  g.ui.meter(x+17,377,191,5,g.extra.blocks.size()/300.,g.ui.AMBER)
+ if tile:
+  g.btn(x,243,225,caption(tile,now),"b:use",true)
+  g.btn(x,305,225,"Снести","b:remove")
+  g.btn(x,366,225,("Ремонт • 2 дерева" if tile.hp<tile.tier*100 else ("Улучшить • ур. %d"%(tile.tier+1) if tile.tier<4 else "Макс. уровень")),"b:fix")
+ g.btn(36,412,162,"Верстак","craft")
+ g.btn(207,412,155,"Рюкзак","bag")
+ g.btn(371,412,305,"Войти в убежище • 3D","shelter",true)
+ g.btn(697,427,223,"Оборона","shield",false,45)
+const plans={
+ "Стена":[[1,3,19,3,19,17,1,17,1,3],[1,10,19,10],[7,3,7,10],[13,10,13,17]],
+ "Дверь":[[3,19,3,1,17,1,17,19],[4,2,13,5,13,19,4,17],[9,11,10,11]],
+ "Костёр":[[10,15,4,12,4,7,7,9,10,1,15,7,16,12,10,15],[2,19,18,15],[18,19,2,15]],
+ "Кровать":[[1,5,1,18],[1,14,19,14,19,18],[1,8,7,8,7,14],[7,10,18,10,19,14]],
+ "Огород":[[2,18,18,18],[10,18,10,10,3,8,1,3,7,4,10,10,14,5,19,4,17,10,10,12]],
+ "Пол":[[1,10,10,3,19,10,10,17,1,10],[6,7,15,13],[6,13,15,7]],
+ "Окно":[[2,2,18,2,18,18,2,18,2,2],[10,2,10,18],[2,10,18,10]],
+ "Ворота":[[1,19,1,4,19,4,19,19],[4,6,4,17,16,17,16,6],[10,5,10,17]],
+ "Ловушка":[[1,16,4,5,7,16,10,5,13,16,16,5,19,16,1,16]],
+ "Печь":[[2,18,2,9,7,6,7,1,13,1,13,6,18,9,18,18,2,18],[7,17,7,12,10,10,13,12,13,17]],
+ "Лампа":[[7,14,3,9,3,5,7,1,13,1,17,5,17,9,13,14,7,14],[8,18,12,18]],
+ "Холодильник":[[4,1,16,1,16,19,4,19,4,1],[4,8,16,8],[7,11,7,14]]
+}
+const symbols={"Вольер":"pets","Сундук":"box","Колодец":"water","Верстак":"craft","Турель":"shield","Химстанция":"lab","Оружейный стол":"armory","Генератор":"bolt"}
+func icon(g,item,p,color):
+ if item in symbols:
+  g.ui.mark(symbols[item],p+Vector2(10,10),23,color)
+  return
+ for line in plans.get(item,[]):
+  var pts=PackedVector2Array()
+  for j in range(0,line.size(),2):pts.append(p+Vector2(line[j],line[j+1]))
+  g.draw_polyline(pts,color,1.8,true)

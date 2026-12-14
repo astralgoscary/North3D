@@ -1,0 +1,18 @@
+config_version=5
+[application]
+config/name="Мёртвый Север 3D"
+config/version="2.4.0"
+run/main_scene="res://World.tscn"
+config/icon="res://icon.png"
+config/quit_on_go_back=false
+[display]
+window/size/viewport_width=960
+window/size/viewport_height=480
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
