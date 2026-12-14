@@ -423,15 +423,17 @@ func map_page():
   var accent=ui.AMBER if here else ui.MUTED if locked else ui.MINT
   ui.tile(x,y,width,64,Color("38382e") if here else Color("14242b") if locked else ui.PANEL,ui.AMBER if here else ui.FAINT)
   var material=c.materials[i]
-  if i==int(c.lairs[area]):
+  var lair=i==int(c.lairs[area])
+  ui.vista(16+i,Rect2(x+4,y+4,62,56),202,.54 if locked else 1.)
+  if lair:
    var id=10+area
    var color=ui.MINT if id in s.wins else ui.AMBER if area*2+1 in s.wins else ui.MUTED
-   ui.tile(x+4,y+6,44,52,ui.GLASS)
-   ui.mark("check" if id in s.wins else "star",Vector2(x+26,y+32),26,color)
-   ui.hot(x+4,y+6,44,52,"bossview:"+str(id))
-  else:ui.mark(ui.item_id(material),Vector2(x+27,y+32),30,ui.MUTED if locked else ui.color(material))
-  g.text_b(Vector2(x+52,y+25),c.places[i],17,ui.MUTED if locked else ui.FG)
-  g.label(Vector2(x+52,y+49),c.areas[area]+"  •  "+material,14,ui.MUTED)
+   ui.tile(x+13,y+12,42,40,ui.GLASS)
+   ui.mark("check" if id in s.wins else "star",Vector2(x+34,y+32),26,color)
+   ui.hot(x,y,68,64,"bossview:"+str(id))
+  else:ui.mark(ui.item_id(material),Vector2(x+54,y+49),23,ui.MUTED if locked else ui.color(material))
+  g.text_b(Vector2(x+74,y+25),c.places[i],16,ui.MUTED if locked else ui.FG)
+  g.label(Vector2(x+74,y+49),c.areas[area]+"  •  "+material,14,ui.MUTED)
   g.rect(Vector2(x+width-130,y+12),Vector2(1,40),ui.FAINT)
   if g.trail.state.book.has(str(i)):
    var done=int(g.trail.state.book[str(i)][0])==3
@@ -441,7 +443,8 @@ func map_page():
   var route=g.routes
   var progress="Пройдено" if route.done(i) else "★  %d / %d"%[route.count(i),route.total(i)]
   g.label(Vector2(x+width-130,y+49),progress,14,ui.AMBER if not locked else ui.MUTED,130)
-  ui.hot(x,y,width,64,"cmap:"+str(i))
+  var inset=68 if lair else 0
+  ui.hot(x+inset,y,width-inset,64,"cmap:"+str(i))
  ui.button(32,396,52,"‹","cregion:"+str(posmod(tab-1,g.routes.cfg.regions.size())),false,62)
  ui.button(89,396,124,"Маршруты","styles",true,62)
  ui.button(218,396,52,"›","cregion:"+str((tab+1)%g.routes.cfg.regions.size()),false,62)

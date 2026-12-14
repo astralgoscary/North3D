@@ -292,6 +292,12 @@ func go(s):
  buttons.clear()
 func action(k):
  tone(0)
+ if k.begins_with("slot:"):
+  ui.slot=clampi(int(k.substr(5)),0,2)
+  return
+ if k.begins_with("bind:"):
+  ui.bind_key(k.substr(5))
+  return
  if k.begins_with("project:"):
   run.project_claim(int(k.substr(8)))
   return
@@ -625,6 +631,9 @@ func _draw():
    ui.recovery(w,h)
   else:
    ui.iconbtn(w-84,7,"close",parent_page(),false,51,46)
+   if page=="shortcuts":
+    ui.shortcut_page()
+    return
    if page=="trail":
     trail.draw()
     toast(w,h)
@@ -720,6 +729,7 @@ func _notification(what):
 func parent_page():
  match page:
   "","dead","profile","legal":return "title"
+  "shortcuts":return "settings"
   "trail":return trail.back
   "story":return story.back
   "estate":return "base"
@@ -741,19 +751,24 @@ func home_screen(w,h):
  var b=Color(ui.INK,0.)
  rect(Vector2.ZERO,Vector2(w*.21,h),a)
  draw_polygon(PackedVector2Array([Vector2(w*.21,0),Vector2(w*.65,0),Vector2(w*.53,h),Vector2(w*.21,h)]),PackedColorArray([a,b,b,a]))
- if not extra.contrast:draw_texture_rect_region(ui.chart,Rect2(0,0,w*.4,h),Rect2(0,0,575,720),Color(ui.MINT,.095))
+ if not extra.contrast:
+  var edge=Color(Color.WHITE,.43)
+  var clear=Color(Color.WHITE,0.)
+  draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(w*.57,0),Vector2(w*.57,h),Vector2(0,h)]),PackedColorArray([edge,clear,clear,edge]),PackedVector2Array([Vector2.ZERO,Vector2(.78,0),Vector2(.78,1),Vector2(0,1)]),ui.FOREST)
  if page=="profile":
   ui.profile()
   return
- ui.mark("Компас",Vector2(x+15,y-181),34,ui.MINT)
- text_b(Vector2(x+42,y-175),"ПОЛЯРНАЯ ЗОНА",15,ui.MINT)
+ ui.mark("Компас",Vector2(x+19,y-181),46,ui.MINT)
+ text_b(Vector2(x+51,y-175),"ПОЛЯРНАЯ ЗОНА",15,ui.MINT)
  ui.tile(x+217,y-198,84,32,ui.GLASS,ui.RIM)
  label(Vector2(x+217,y-176),str(ProjectSettings.get_setting("application/config/version")),16,WHITE,84)
  rect(Vector2(x,y-155),Vector2(330,1),Color(ui.MINT,.31))
+ text_b(Vector2(x-1,y-87),"МЁРТВЫЙ",67,Color.BLACK)
+ text_b(Vector2(x-4,y-6),"СЕВЕР",98,Color.BLACK)
  text_b(Vector2(x-3,y-91),"МЁРТВЫЙ",67,WHITE)
  text_b(Vector2(x-6,y-10),"СЕВЕР",98,ui.AMBER)
  if ui.palette==0:
-  for dy in [-114,-46]:rect(Vector2(x, y+dy),Vector2(324,2),Color(ui.INK,.75))
+  for dy in [-114,-46]:rect(Vector2(x, y+dy),Vector2(324,1),Color(ui.INK,.52))
  if disk.recovered_from!="":label(Vector2(x,y+5),"Восстановлено из резервной копии",14,ui.MINT)
  ui.tile(x,y+14,336,71,ui.GLASS,ui.RIM)
  ui.rank_ring(Vector2(x+35,y+49))
