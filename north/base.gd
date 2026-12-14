@@ -423,6 +423,7 @@ func estate(g):
  for b in g.extra.blocks.values():
   for n in b.stock.values():stock+=int(n)
  ui.heading("Штаб",fort.stages[level]+"    /    Постройки  %d из 300"%g.extra.blocks.size())
+ ui.button(w-412,7,148,"По следу","trail:open",g.trail.active(),46)
  ui.item("Дерево",Vector2(w-231,32),26)
  g.label(Vector2(w-207,39),str(int(g.bag.get("Дерево",0))),18,ui.AMBER)
  ui.tile(30,75,left-44,308,ui.GLASS)

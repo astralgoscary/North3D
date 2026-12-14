@@ -167,6 +167,7 @@ func draw():
  var x=w*.49
  var width=w-x-32
  for i in 3:g.btn(26+i*171,10,162,["Отряд","Породы","Вольер"][i],"dog:"+["roster","atlas","den"][i],tab==i,46)
+ ui.button(540,10,158,"По следу","trail:open",g.trail.active(),46)
  ui.mark("Корм",Vector2(w-239,33),25,ui.MINT)
  g.label(Vector2(w-218,39),"Корм  %d"%g.bag.get("Корм",0),17,g.WHITE)
  ui.tile(x,81,width,367,ui.GLASS)

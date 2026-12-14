@@ -10,7 +10,7 @@ func run():
  var tests=0
  for size in [Vector2(960,480),Vector2(1066,480),Vector2(960,540),Vector2(960,720)]:
   g.screen=size
-  for page in ["story","estate","hub","projects","lab","craft","settings","bag","armory","pass","tasks"]:
+  for page in ["trail","story","estate","hub","projects","lab","craft","settings","bag","armory","pass","tasks"]:
    g.go(page)
    g.queue_redraw()
    await process_frame

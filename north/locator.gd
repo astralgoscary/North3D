@@ -102,8 +102,13 @@ func draw():
  var bw=(wide-16)/3
  box=Rect2(30,78,size,size)
  ui.heading("Ориентиры",g.cfg.places[g.place])
+ ui.button(w-455,7,154,"По следу","trail:open",g.trail.active(),46)
  ui.button(w-289,7,190,"Карта мира","map",false,46)
  ui.tile(28,76,size+4,size+4,Color("102931"),ui.RIM)
+ var road=plot(Vector2(31.3*32,0))
+ g.rect(road-Vector2(9,0),Vector2(18,size),Color("75829142"))
+ for j in 24:g.rect(road+Vector2(0,j*size/24.),Vector2(1,size/48.),Color("ffe3c47a"))
+ for at in g.view.land.posts:ui.mark("base",plot(at),21,ui.AMBER)
  for j in range(1,10):
   var a=j*size/10.
   g.draw_line(box.position+Vector2(a,0),box.position+Vector2(a,size),Color("80b9ba23"))
@@ -113,6 +118,7 @@ func draw():
   var center=plot(o[0]*32.)
   var r=o[1]*size*32./g.cfg.size
   g.rect(center-r,r*2,Color("486469") if r.x>2 else Color("428372"))
+ if g.trail.active():ui.mark("pets",plot(g.trail.spot),26,ui.AMBER)
  for enemy in g.mobs:
   if g.hero.distance_to(enemy.pos)<510:
    g.draw_circle(plot(enemy.pos),3.1,ui.RED,true,-1,true)
@@ -211,13 +217,13 @@ var from_cell=Vector2i(-1,-1)
 var to_cell=Vector2i(-1,-1)
 var path=PackedVector2Array()
 func cell(v):
- return Vector2i((v/16.).floor()).clamp(Vector2i.ONE,Vector2i(98,98))
+ return Vector2i((v/16.).floor()).clamp(Vector2i.ONE,Vector2i.ONE*(int(g.cfg.size/16)-2))
 func rebuild():
  var land=g.view.land
  if land.get_instance_id()==map_id and blockers==land.obstacles.size():return
  map_id=land.get_instance_id()
  blockers=land.obstacles.size()
- grid.region=Rect2i(1,1,98,98)
+ grid.region=Rect2i(Vector2i.ONE,Vector2i.ONE*(int(g.cfg.size/16)-2))
  grid.cell_size=Vector2(16,16)
  grid.offset=Vector2(8,8)
  grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES

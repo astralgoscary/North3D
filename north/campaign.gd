@@ -58,7 +58,7 @@ func watch(e,d,dt):
   if e.alert>0 or d>620:return false
   e.mode="patrol"
   e.alert=6.
-  e.last=(e.home+e.facing.rotated(1.73)*senses.patrol).clamp(Vector2.ONE*16,Vector2.ONE*1584)
+  e.last=(e.home+e.facing.rotated(1.73)*senses.patrol).clamp(Vector2.ONE*16,Vector2.ONE*(c.size-16))
  var pos_delta=e.last-e.pos
  if pos_delta.length()>8:
   e.facing=pos_delta.normalized()
@@ -98,9 +98,16 @@ func reset():
  var rng=RandomNumberGenerator.new()
  rng.seed=g.place+361
  for j in 25:
-  var v=Vector2(rng.randf_range(30,1570),rng.randf_range(30,1570))
+  var v=Vector2(rng.randf_range(30,g.cfg.size-30),rng.randf_range(30,g.cfg.size-30))
   if v.distance_to(g.hero)<140:v.y+=250
   g.resources.append({"id":5,"pos":v})
+ # Append after original IDs so that earlier saves keep their harvest timers.
+ for j in 66:
+  var edge=Vector2(rng.randf_range(1620,g.cfg.size-44),rng.randf_range(36,g.cfg.size-36))
+  if j%2:edge=Vector2(edge.y,edge.x)
+  if j%3==0:edge=Vector2(rng.randf_range(40,1540),rng.randf_range(40,1540))
+  if edge.distance_to(g.hero)<148:edge.x+=245
+  g.resources.append({"pos":edge,"id":j%6})
  for i in g.resources.size():g.resources[i].key="%d-%d"%[g.place,i]
  var now=Time.get_unix_time_from_system()
  g.resources=g.resources.filter(func(o):return s.taken.get(o.key,0)<now)
@@ -226,11 +233,14 @@ func tick(dt):
  if timer<=0 and g.mobs.size()<22 and not horde.active():
   timer=1.9 if night() else 3.1
   var a=h+Vector2.RIGHT.rotated(seq*2.4)*355
-  if a.x<10 or a.y<10 or a.x>1590 or a.y>1590:a=h.move_toward(Vector2(800,800),355)
+  if a.x<10 or a.y<10 or a.x>g.cfg.size-10 or a.y>g.cfg.size-10:a=h.move_toward(Vector2.ONE*g.cfg.size*.5,355)
   spawn(a)
  pet_cd-=dt
  var victim=g.nearest(g.mobs,h,150)
- pet=pet.move_toward(victim.pos if victim else h-Vector2(39*g.face,-11),dt*275)
+ var following=g.trail.active() and not victim
+ var dest=victim.pos if victim else g.trail.lead() if following else h-Vector2(39*g.face,-11)
+ pet=pet.move_toward(dest,dt*275)
+ if following:pet=g.view.land.collide(pet,.2)
  if victim and pet_cd<=0 and pet.distance_to(victim.pos)<32:
   g.radio.progress(14)
   hit(victim,(6+4*s.tech[47+g.pack.model()%4]+3*s.tech[12]+(8 if g.bag.get("Амулет",0)>0 else 0)+int(g.pack.level())*3+g.pack.perk(1))*(2 if g.pack.model()==1 else 1),true)
@@ -417,6 +427,9 @@ func map_page():
   g.text_b(Vector2(x+52,y+25),c.places[i],17,ui.MUTED if locked else ui.FG)
   g.label(Vector2(x+52,y+49),c.areas[area]+"  •  "+material,14,ui.MUTED)
   g.rect(Vector2(x+width-130,y+12),Vector2(1,40),ui.FAINT)
+  if g.trail.state.book.has(str(i)):
+   var done=int(g.trail.state.book[str(i)][0])==3
+   ui.mark("check" if done else "pets",Vector2(x+width-146,y+20),19,ui.MINT)
   var status="Вы здесь" if here else "Закрыто" if locked else "В путь  ›"
   g.label(Vector2(x+width-130,y+25),status,16,accent,130)
   var route=g.routes
@@ -555,6 +568,7 @@ var pass_tab=0
 func rewards():g.radio.claim()
 func coach():
  horde.hud()
+ if g.trail.hud():return
  if g.story.hud():return
  if horde.active():return
  if s.step>=c.tutorial.size() or danger_time()<INF or g.extra.get("guard",0)>0:return
@@ -583,6 +597,7 @@ func radar():
   var pos=p+scope(e.pos)
   g.draw_circle(pos,4 if e.boss>=0 else 2.4,tint,true,-1,true)
   if e.mode=="hunt":g.draw_arc(pos,4.8+.7*sin(g.clock*5),0,TAU,16,Color(tint,.58),1,true)
+ if g.trail.active():g.ui.mark("pets",p+scope(g.trail.spot),24,g.ui.AMBER)
  if g.story.have_marker():g.ui.mark("star",p+scope(g.story.spot),20,g.ui.MINT)
  if g.pack.available():g.ui.mark("pets",p+scope(g.pack.spot),18,g.ui.MINT)
  if not z() in s.pumps:g.ui.mark("oil",p+scope(rig),14,g.GOLD)

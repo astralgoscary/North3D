@@ -86,6 +86,7 @@ func action(key):
   if g.run.horde.active():
    g.go("horde")
    return
+  g.trail.state.enabled=false
   state.started=true
   if row()[4]=="fire" and not ready():
    g.base.chosen=g.base.cost.keys().find("Костёр")

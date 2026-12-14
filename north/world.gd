@@ -1,7 +1,7 @@
 extends Node2D
 var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://data.json"))
 var bag={}
-var hero=Vector2(800,800)
+var hero=Vector2.ONE*cfg.size*.5
 var hp=100.0
 var resources=[]
 var mobs=[]
@@ -41,6 +41,7 @@ var locator=preload("res://locator.gd").new()
 var routes=preload("res://routes.gd").new()
 var pack=preload("res://pack.gd").new()
 var ui=preload("res://ui.gd").new()
+var trail=preload("res://trail.gd").new()
 var story=preload("res://story.gd").new()
 var kit=preload("res://kit.gd").new()
 var fort=preload("res://defense.gd").new()
@@ -74,6 +75,7 @@ func _ready():
  locator.init(self)
  focus.init(self)
  pack.init(self)
+ trail.init(self)
  story.init(self)
  view.init(self)
 
@@ -87,7 +89,7 @@ func farm():
  var rng=RandomNumberGenerator.new()
  rng.seed=54+place
  for j in int(cfg.count):
-  var at=Vector2(rng.randf_range(25,1575),rng.randf_range(25,1575))
+  var at=Vector2(rng.randf_range(25,cfg.size-25),rng.randf_range(25,cfg.size-25))
   if at.distance_to(hero)<126:at.y-=240
   if j<5: at=hero+Vector2.RIGHT.rotated(j*1.25)*68
   resources.append({"pos":at,"id":j%5})
@@ -96,9 +98,18 @@ func farm():
  for j in 15:
   spawn(hero+Vector2.RIGHT.rotated(j*2.4)*(215+j*34))
  view.set_land()
+ # Reuse three patrols instead of increasing the number of animated actors.
+ for i in 3:
+  var e=mobs[12+i]
+  var at=view.land.posts[i].move_toward(hero,190)
+  at=view.land.collide(at,.45)
+  e.pos=at
+  e.home=at
+  e.last=at
  pack.locate()
  radio.locate()
  story.locate()
+ trail.locate()
 func spawn(pos):
  run.spawn(pos)
 func tell(t):
@@ -160,7 +171,7 @@ func tick(dt):
  dash-=dt
  if dash>0:hero+=dash_dir*dt*389
  hero=(hero+axis.rotated(-view.heading)*dt*cfg.speed*(1+run.s.tech[3]*0.06+(.18 if pack.model()==2 else 0)+pack.perk(5))*(.65 if run.slow>0 else 1)*(1 if life.s.energy>0 else 0.55)).clamp(Vector2.ONE*15,Vector2.ONE*(cfg.size-15))
- hero=view.land.collide(hero)
+ hero=view.land.collide(hero).clamp(Vector2.ONE*15,Vector2.ONE*(cfg.size-15))
  focus.advance(dt)
  if pick_id>=0:
   pick_time-=dt
@@ -227,6 +238,9 @@ func action(k):
  tone(0)
  if k.begins_with("project:"):
   run.project_claim(int(k.substr(8)))
+  return
+ if k.begins_with("trail:"):
+  trail.action(k.substr(6))
   return
  if k.begins_with("plot:"):
   story.action(k.substr(5))
@@ -548,6 +562,10 @@ func _draw():
    ui.recovery(w,h)
   else:
    ui.iconbtn(w-84,7,"close",parent_page(),false,51,46)
+   if page=="trail":
+    trail.draw()
+    toast(w,h)
+    return
    if page=="story":
     story.draw()
     return
@@ -595,6 +613,7 @@ func restore():
 func _exit_tree():
  focus.reset()
  focus.g=null
+ trail.g=null
  story.g=null
  locator.g=null
  ui.g=null
@@ -634,6 +653,7 @@ func _notification(what):
 func parent_page():
  match page:
   "","dead","profile","legal":return "title"
+  "trail":return trail.back
   "story":return story.back
   "estate":return "base"
   "projects":return "tasks"

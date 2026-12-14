@@ -124,7 +124,7 @@ func iconbtn(x,y,id,k,on=false,w=54,h=54):
  mark(id,Vector2(x+w*.5,y+h*.5),min(24 if close else 28,h-12)-press*3,INK if on else FG)
  hot(x,y,w,h,k)
 func heading(title,sub=""):
- var id={"story":"radio","estate":"base","projects":"gear","legal":"info","craft":"craft","bag":"bag","map":"map","shield":"shield","armory":"armory","horde":"horde","settings":"tune"}.get(g.page,g.page if g.page in glyphs else "Компас")
+ var id={"trail":"pets","story":"radio","estate":"base","projects":"gear","legal":"info","craft":"craft","bag":"bag","map":"map","shield":"shield","armory":"armory","horde":"horde","settings":"tune"}.get(g.page,g.page if g.page in glyphs else "Компас")
  g.draw_circle(Vector2(45,31),21,Color(accent(),.12),true,-1,true)
  mark(id,Vector2(45,31),29,accent())
  g.text_b(Vector2(70,40),title,23,FG)
@@ -143,7 +143,7 @@ func color(k):
 func item(k,p,sz):
  mark(item_id(k),p,sz,FG)
 const SIGN={
- "plot:open":"radio","plot:go":"map","plot:claim":"badge","plot:history":"book","estate":"base","all_tracks":"badge","projects":"gear","kit:labready":"check","kit:labindex":"hub","lab":"lab","tasks":"tasks","skills":"skills","radio":"radio","hub":"check","":"resume","new":"rotate","start":"check","learn":"guide","craft":"craft","armory":"armory","bag":"bag","shelter":"base","shield":"shield","horde":"horde",
+ "trail:open":"pets","trail:go":"pets","trail:search":"pets","plot:open":"radio","plot:go":"map","plot:claim":"badge","plot:history":"book","estate":"base","all_tracks":"badge","projects":"gear","kit:labready":"check","kit:labindex":"hub","lab":"lab","tasks":"tasks","skills":"skills","radio":"radio","hub":"check","":"resume","new":"rotate","start":"check","learn":"guide","craft":"craft","armory":"armory","bag":"bag","shelter":"base","shield":"shield","horde":"horde",
  "legal":"info","trade":"trade","vendor":"vendor","pass":"pass","map":"map","base":"hammer","claim":"star","profile":"helm","look":"coat","lens":"eye","title":"undo",
  "kit:consume":"quick","kit:equip":"coat","kit:assign":"stack","kit:fix":"craft","kit:reserve":"box","kit:discard":"bin","kit:split":"split","kit:scroll":"next",
  "dog:roster":"pets","dog:atlas":"book","dog:den":"base","dog:travel":"map","dog:tame":"pets","dog:take":"pets","dog:train":"skills","dog:breed":"pets","dog:build":"hammer",

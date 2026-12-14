@@ -38,16 +38,18 @@ func install(parent,geo,g):
   if site<8:cabin(v,i)
   elif site<16:frontier(i)
   else:district(i)
- for i in 4:van(Vector3(29.5 if i%2==0 else 33.8,0,7+11*i),i)
- for i in 6:pole(Vector3(34.3,0,3+8.8*i),i)
+ for i in 4:van(Vector3(29.5 if i%2==0 else 33.8,0,25.5 if i==2 else 7+11*i),i)
+ for i in 7:pole(Vector3(34.3,0,3+8.8*i),i)
+ outer_posts()
  for o in g.resources:
   var v=Vector3(o.pos.x/32,0,o.pos.y/32)
-  if blocked(v,.48):
+  if blocked(v,.48) or (o.id==0 and Vector2(v.x,v.z).distance_to(Vector2(32,32))<1.4):
    for j in 20:
-    v=Vector3(rr(1,49),0,rr(1,49))
-    if not blocked(v,.53):break
+    v=Vector3(rr(1,63),0,rr(1,63))
+    if not blocked(v,.53) and Vector2(v.x,v.z).distance_to(Vector2(32,32))>1.4:break
    o.pos=Vector2(v.x,v.z)*32
   var model=pickup(v,o.id)
+  if o.id!=0:model.visibility_range_end=[23.,32.,51.][int(g.extra.get("quality",1))]
   pickup_nodes[o.key]=model
   model.rotation.y=rr(0,TAU)
   if o.id==0:
@@ -103,9 +105,9 @@ func undergrowth():
  # Independent seed keeps the pickup and obstacle layout stable across art changes.
  var art=RandomNumberGenerator.new()
  art.seed=67390+site
- for i in 100:
-  var x=2.5+5*(i%10)+art.randf_range(-.9,.9)
-  var z=2.5+5*floor(i/10.0)+art.randf_range(-.9,.9)
+ for i in 121:
+  var x=2.8+5.8*(i%11)+art.randf_range(-.9,.9)
+  var z=2.8+5.8*floor(i/11.0)+art.randf_range(-.9,.9)
   if abs(x-31.3)<3.75:continue
   f.pivot(Vector3(x,0,z),art.randf_range(0,TAU))
   var scale_patch=art.randf_range(.63,1.18)
@@ -223,9 +225,9 @@ func fan(base,radius,tip,col,sides):
 func terrain():
  var col=Color(SOIL[zone])
  f.finish=EARTH
- f.box(25,-.16,25,150,.27,150,col)
- for i in 1100:
-  var v=Vector3(rr(-6,56),-.019+i*.00001,rr(-6,56))
+ f.box(32,-.16,32,174,.27,174,col)
+ for i in 1440:
+  var v=Vector3(rr(-5,69),-.019+i*.00001,rr(-5,69))
   patch(v+Vector3.UP*.0045,rr(.45,3.4)*.58,rr(.42,2.0)*.58,col.lightened(rr(-.12,.078)),5,i*2.4)
  f.finish=0.
  undergrowth()
@@ -233,17 +235,17 @@ func terrain():
  f.box(31.3,.002,25,4.4,.018,102,"6e6658")
  f.box(31.3,.015,25,3.57,.013,102,"50565a")
  f.finish=0.
- for i in 27:
+ for i in 34:
   f.box(31.3,.033,i*2-1,.087,.012,1.1,"d6bc82")
  for i in 230:
   # Chipped asphalt and broken aggregate replace full buried boxes.
-  var pos=Vector3(rr(29.55,33.04),.025+.00001*i,rr(0,50))
+  var pos=Vector3(rr(29.55,33.04),.025+.00001*i,rr(0,64))
   var w=rr(.03,.25)
   var d=rr(.15,.77)
   patch(pos,w*.68,d*.58,"363e44" if i%3 else "67685f",5,i*.19)
   patch(pos+Vector3(w,.002,d*.19),.043,.062,"988e75",4,i)
  for side in [-1,1]:
-  for i in 33:
+  for i in 41:
    f.box(31.3+side*1.662,.033,-.4+1.62*i,.047,.014,1.49,"aaa897")
    if i%4==0:
     f.box(31.3+side*2.08,.32,i*1.62,.095,.68,.103,IRON)
@@ -251,9 +253,9 @@ func terrain():
  var ground=f.part(self)
  ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  f.wind=true
- for i in 1350:
-  var x=rr(-5,55)
-  var z=rr(-5,55)
+ for i in 1700:
+  var x=rr(-4,68)
+  var z=rr(-4,68)
   if abs(x-31.3)<2:continue
   var c=Color(TURF[zone]).darkened(rr(0,.38))
   for j in 3:
@@ -270,13 +272,13 @@ func terrain():
  grass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  for i in 64:
   var a=TAU*i/64
-  var rad=rr(51,75)
-  var v=Vector3(25+cos(a)*rad,-1,25+sin(a)*rad)
+  var rad=rr(68,89)
+  var v=Vector3(32+cos(a)*rad,-1,32+sin(a)*rad)
   var h=rr(8,26)
   skyline(v+Vector3.UP*(h*.5-1),rr(20,46),h,rr(20,42),Vector3(rr(-4,4),0,0),i)
  for i in 178:
-  var v=Vector3(rr(-10,60),0,rr(-10,60))
-  if min(v.x,v.z)>-1 and max(v.x,v.z)<51:continue
+  var v=Vector3(rr(-10,74),0,rr(-10,74))
+  if min(v.x,v.z)>-1 and max(v.x,v.z)<65:continue
   var h=rr(4,11)
   if zone<2:
    fan(v+Vector3.UP*h*.04,h*.26,v+Vector3.UP*h*.72,"203e3d",6)
@@ -290,7 +292,7 @@ func terrain():
  detail.seed=731+site
  f.wind=true
  for j in 390:
-  var spot=Vector3(detail.randf_range(0,50),0,detail.randf_range(0,50))
+  var spot=Vector3(detail.randf_range(0,64),0,detail.randf_range(0,64))
   if abs(spot.x-31.3)<2.08:continue
   for b in 6:
    var at=spot+Vector3(detail.randf_range(-.31,.31),0,detail.randf_range(-.3,.3))
@@ -626,7 +628,7 @@ func van(p,index):
  var n=f.part(self,p,key)
  obstacles.append([Vector2(p.x,p.z),Vector2(.84,1.77),n])
 func pole(p,i):
- var key="pole_line" if i<5 else "pole_end"
+ var key="pole_line" if i<6 else "pole_end"
  if f.meshes.has(key):
   blockers.append(f.part(self,p,key))
   return
@@ -641,7 +643,7 @@ func pole(p,i):
  f.box(0,4.66,0,2.1,.12,.14,IRON)
  for s in [-1,1]:
   f.box(.87*s,4.8,0,.12,.29,.12,CREAM)
-  if i<5:
+  if i<6:
    for j in 5:
     f.rod(Vector3(s*.87,4.89-.48*sin(j*PI/5),j*1.76),Vector3(s*.87,4.89-.48*sin((j+1)*PI/5),(j+1)*1.76),.026,IRON)
  blockers.append(f.part(self,p,key))
@@ -701,7 +703,7 @@ func chase(e,h,dt):
   if not e.has("side"):e.side=1 if left.distance_to(h)<right.distance_to(h) else -1
   resolved=left if e.side==1 else right
  else:e.erase("side")
- e.pos=resolved
+ e.pos=resolved.clamp(Vector2.ONE*12,Vector2.ONE*2036)
 var rotors=[]
 func frontier(i):
  var v=Vector3(9+i%2*31,0,9+floor(i/2.0)*30)
@@ -810,6 +812,7 @@ func district(i):
  var dist=8.8+2.1*((variant+i)%4)
  var at=Vector3(25+dist*cos(turn),0,25+dist*sin(turn))
  if i==0:at=Vector3(24+2*sin(variant),0,17)
+ if at.distance_to(Vector3(32,0,32))<5.5:at.x+=11
  if at.distance_to(Vector3(38.75,0,14.06))<4:at.x-=5
  var size=Vector2(1.6,1.6)
  var color=["cc6133","258780","c69246","496f95","a53349"][zone]
@@ -972,3 +975,50 @@ func district(i):
  if kind==14:node.position.y=1.
  obstacles.append([Vector2(at.x,at.z),size,node])
  blockers.append(node)
+
+# Three outposts in the new eastern and southern districts.
+var posts=[]
+func outer_posts():
+ var points=[Vector2(56,8+site*7%34),Vector2(8+site*11%32,56),Vector2(55+site%5,55+site*3%5)]
+ var paint=["278781","678e4d","c16439","468cbe","9c3843"][zone]
+ for i in 3:
+  var p=points[i]
+  if i==1 and absf(p.x-31.3)<4:p.x=24
+  posts.append(p*32.)
+  var key="outpost_%d_%d"%[zone,i]
+  if not f.meshes.has(key):
+   f.box(0,.13,0,3.44,.26,3.14,"465564")
+   for s in [-1,1]:
+    for t in [-1,1]:
+     f.box(1.42*s,1.53,t*1.3,.18,3.06,.18,"594139")
+     f.box(1.42*s,.66,t*1.3,.21,.21,.21,"ffbc38")
+    f.box(1.42*s,1.28,0,.11,.14,2.6,"724632")
+    f.box(1.42*s,2.53,0,.11,.14,2.6,IRON)
+   f.box(0,2.95,0,3.85,.17,3.49,paint)
+   f.box(0,3.07,0,3.95,.09,3.56,CREAM)
+   match i:
+    0:
+     for s in [-1,1]:
+      f.box(0,1.28,s*1.28,2.83,2.04,.13,paint)
+      f.box(0,1.32,s*1.37,.27,1.21,.04,CREAM)
+      f.box(0,1.32,s*1.37,1.21,.27,.04,CREAM)
+     for j in 3:f.box(.23,.47+j*.46,-.05,1.61,.41,.8,"927053")
+    1:
+     for j in 3:
+      f.ring(Vector3(j-1,.98,0),.91,1.57,.91,1,paint,10)
+      for h in [.48,1.46]:f.ring(Vector3(j-1,h,0),.96,.1,.96,1,IRON,10)
+     for s in [-1,1]:
+      f.rod(Vector3(1.43*s,.42,-1.3),Vector3(1.43*s,2.56,1.3),.11,IRON)
+    2:
+     for j in 8:f.box(0,.38+j*.34,1.34,1.06,.075,.085,CREAM)
+     for s in [-1,1]:
+      f.box(.48*s,1.58,1.34,.11,3.12,.13,IRON)
+      f.box(0,3.79,s*1.24,2.96,.15,.13,paint)
+      f.rod(Vector3(s*1.42,3.11,1.24),Vector3(0,6.5,0),.115,IRON)
+     f.box(0,4.86,0,.18,3.56,.18,IRON)
+     f.box(.64,5.98,0,1.31,.68,.08,paint)
+     f.ring(Vector3.UP*6.7,.35,.42,.35,.7,"ff5827",8)
+   f.box(0,2.7,1.33,.72,.18,.17,"f8e595")
+  var model=f.part(self,Vector3(p.x,0,p.y),key)
+  blockers.append(model)
+  obstacles.append([p,Vector2(1.72,1.57),model])

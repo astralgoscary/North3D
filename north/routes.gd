@@ -29,7 +29,7 @@ func add(id,n=1):
   g.store()
 func sector():
  if current()!=6 or done(g.place):return
- var p=g.hero-Vector2.ONE*800
+ var p=g.hero-Vector2.ONE*g.cfg.size*.5
  if absf(p.x)<150 or absf(p.y)<150:return
  var key="%d-%d"%[g.place,int(p.x>0)+2*int(p.y>0)]
  if s.sectors.has(key):return

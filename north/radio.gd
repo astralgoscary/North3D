@@ -65,14 +65,14 @@ func reinforce():
  for j in 5:
   if g.mobs.size()>=40:break
   var at=g.hero+Vector2.RIGHT.rotated(j*TAU/5)*180
-  r.spawn(g.view.land.collide(at.clamp(Vector2.ONE*24,Vector2.ONE*1576)))
+  r.spawn(g.view.land.collide(at.clamp(Vector2.ONE*24,Vector2.ONE*(c.size-24))))
   g.mobs.back().alert=12
 func landmark(index):
  # Different points on the perimeter, with a search for an unobstructed landing.
  for j in 32:
-  var p=Vector2(800,800)+Vector2.RIGHT.rotated((index+j)*2.39996)*(480+38*(j%4))
+  var p=Vector2.ONE*c.size*.5+Vector2.RIGHT.rotated((index+j)*2.39996)*(c.size*.34+48*(j%4))
   if not g.view.land.blocked(g.view.point(p),.76):return p
- return Vector2(800,800)
+ return Vector2.ONE*c.size*.5
 func locate():
  cache_pos=landmark(g.place*13+day()*5)
  r.event_pos=Vector2.ZERO
@@ -93,7 +93,7 @@ func begin(slot):
   var center=g.hero if id in [1,15] else r.event_pos
   for j in 8:
    if g.mobs.size()>=40:break
-   var pt=(center+Vector2.RIGHT.rotated(j*PI/4)*(275 if id==1 else 95)).clamp(Vector2.ONE*20,Vector2.ONE*1580)
+   var pt=(center+Vector2.RIGHT.rotated(j*PI/4)*(275 if id==1 else 95)).clamp(Vector2.ONE*20,Vector2.ONE*(c.size-20))
    r.spawn(g.view.land.collide(pt))
    g.mobs.back().alert=15
  g.tell("Эфир %02d • "%(id+1)+c.events[id][0])

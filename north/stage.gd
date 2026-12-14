@@ -84,6 +84,9 @@ func quality():
  var viewport=get_viewport()
  viewport.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][q]
  viewport.scaling_3d_scale=[.70,.9,1.0][q] if OS.has_feature("android") else 1.0
+ if land:
+  for obj in land.pickup_nodes.values():
+   if obj.visibility_range_end>0:obj.visibility_range_end=[23.,32.,51.][q]
  sun.shadow_enabled=q>0
  sun.directional_shadow_max_distance=38 if q==2 else 24
  sun.shadow_bias=.047
@@ -346,6 +349,7 @@ func update(dt):
  land.beam.rotation.z=sin(time*1.7)*.21 if g.run.z() in g.run.s.pumps else -.12
  camera(dt,h)
  effects(dt)
+ token("trail",g.trail.spot if g.trail.active() else Vector2.ZERO,"ffc950")
  token("story",g.story.spot if g.story.have_marker() else Vector2.ZERO,"49fbc8")
  token("stash",g.radio.cache_pos if g.radio.has_cache() else Vector2.ZERO,"e673ff")
  token("event",g.run.event_pos,"45ffff")
@@ -464,6 +468,7 @@ func hud():
     g.draw_line(q,q+v*(8-age*32),Color(1,.75,.32,1-age/.22),2)
   g.text_b(p+Vector2(1,2),str(d[2]),20,g.INK)
   g.text_b(p,str(d[2]),20,g.GOLD)
+ if g.trail.active():return
  if g.story.active() and not g.run.horde.active():return
  if g.locator.guide():return
  if not g.run.z() in g.run.s.pumps:g.run.arrow(g.run.rig,g.GOLD)
@@ -525,6 +530,16 @@ func token(id,at,col):
   f.box(0,.373,.371,.241,.192,.063,"192835")
   f.box(0,.369,.406,.133,.081,.028,"89fcfa")
   f.ring(Vector3.UP*1.32,.26,.38,.26,.05,col,5)
+  if id=="trail":
+   f.box(0,.96,0,.51,.67,.36,"298883")
+   f.box(0,1.21,0,.57,.19,.411,"efab44")
+   for side in [-1,1]:f.box(.18*side,.97,0,.056,.63,.423,"262e40")
+   for side in [-1,1]:
+    f.ring(Vector3(.26*side,.105,.9),.26,.09,.27,1,col,7)
+    for j in 3:f.ring(Vector3(.26*side+(j-1)*.128,.104,.706+.037*abs(j-1)),.1,.09,.117,1,col,6)
+   f.box(-.38,1.04,0,.036,1.74,.04,"98acaa")
+   f.box(-.08,1.75,0,.6,.32,.047,"ffc950")
+   f.box(-.08,1.75,0,.14,.34,.051,"213941")
   if id=="story":
    f.box(0,.86,0,.68,.41,.48,"b64f31")
    f.box(0,.889,.249,.51,.23,.028,"182638")

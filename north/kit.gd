@@ -46,7 +46,7 @@ func outfit():
  for key in gear:
   if equipped(key):out[key]=1
  return out
-func capacity():return 60 if equipped("Рюкзак") else 30
+func capacity():return (60 if equipped("Рюкзак") else 30)+int(g.extra.get("trails",{}).get("slots",0))
 func family(k):
  if weapon(k)>=0 or k=="Заряды":return 1
  if k in gear or k in ["Компас","Амулет","Термос"]:return 2

@@ -84,10 +84,10 @@ func deploy():
   for attempt in 12:
    var a=j*TAU/s.hp.size()+s.wave*.77+attempt*2.4
    var p=g.hero+Vector2.RIGHT.rotated(a)*(206+31*(j%3))
-   if p.x<20 or p.y<20 or p.x>1580 or p.y>1580:continue
+   if p.x<20 or p.y<20 or p.x>g.cfg.size-20 or p.y>g.cfg.size-20:continue
    at=g.view.land.collide(p)
    if g.view.land.clear_view(at,g.hero):break
-  if at==g.hero:at=g.view.land.collide(g.hero.move_toward(Vector2(800,800),206))
+  if at==g.hero:at=g.view.land.collide(g.hero.move_toward(Vector2.ONE*g.cfg.size*.5,206))
   g.run.spawn(at,-1,WAVES[s.wave-1][j])
   var enemy=g.mobs.back()
   enemy.raid=j

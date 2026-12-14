@@ -347,7 +347,7 @@ func beast_move(g,e):
     for i in 10:
      r.hazard(h+aim.rotated(i*1.27)*(156-16*i),39,.81+.1*i)
     if g.mobs.size()<40:
-     var p=(e.pos+perp*63).clamp(Vector2.ONE*24,Vector2.ONE*1576)
+     var p=(e.pos+perp*63).clamp(Vector2.ONE*24,Vector2.ONE*(g.cfg.size-24))
      r.spawn(g.view.land.collide(p),-1,12)
   return
  match e.kind:
@@ -369,7 +369,7 @@ func beast_move(g,e):
   12:
    var side=e.get("flank",1)
    e.flank=-side
-   var p=(h+perp*side*64).clamp(Vector2.ONE*20,Vector2.ONE*1580)
+   var p=(h+perp*side*64).clamp(Vector2.ONE*20,Vector2.ONE*(g.cfg.size-20))
    var end=e.pos.move_toward(p,104)
    if g.view.land.clear_view(e.pos,end):e.pos=g.view.land.collide(end)
   13:
