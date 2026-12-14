@@ -2,7 +2,7 @@
 
 Автономная игра на выживание для Android. Исследуйте пять биомов, приручайте собак, обустраивайте убежище и отбивайте атаки орды.
 
-**[Скачать APK 2.4.0](https://github.com/astralgoscary/North3D/releases/download/v2.4.0/North3D-2.4.apk)** · [Все выпуски](https://github.com/astralgoscary/North3D/releases) · [Что изменилось](docs/2.4.md)
+**[Скачать APK 2.4.0](https://github.com/astralgoscary/North3D/raw/refs/heads/main/downloads/North3D-2.4.apk)** · [SHA-256](downloads/SHA256SUMS) · [Все выпуски](https://github.com/astralgoscary/North3D/releases) · [Что изменилось](docs/2.4.md)
 
 ![Главный экран](docs/title.png)
 

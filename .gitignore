@@ -11,3 +11,5 @@ build/
 export_credentials.cfg
 local.properties
 __pycache__/
+
+!downloads/North3D-2.4.apk
