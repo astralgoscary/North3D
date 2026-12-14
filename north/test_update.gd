@@ -8,6 +8,7 @@ func run():
  g.set_process(false)
  var t=g.radio
  var s=t.s
+ g.run.s.sound=false
  assert(s.time==0 and t.day()==1 and not t.present())
  t.advance(44)
  assert(not t.active())

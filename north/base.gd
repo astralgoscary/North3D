@@ -22,6 +22,18 @@ func find(g,i):
  return g.extra.blocks.get(str(i))
 func put(g,i):
  if i<0 or i>=300:return
+ if template>=0:return place_group(g,i)
+ if moving>=0:
+  if find(g,i):return g.tell("Клетка занята")
+  var block=find(g,moving)
+  if not block:return reset_tools()
+  g.extra.blocks[str(i)]=block
+  g.extra.blocks.erase(str(moving))
+  if g.extra.get("bed",-1)==moving:g.extra.bed=i
+  selection=i
+  reset_tools()
+  g.store()
+  return
  var tile=find(g,i)
  if tile:
   selection=i
@@ -88,6 +100,28 @@ func caption(t,now):
   "Генератор":return "Мастерская"
  return "Использовать"
 func act(g,k):
+ if k=="plans" and g.page=="estate":
+  plan_page=1-plan_page
+  return
+ if k=="turn" and template>=0:
+  turned=not turned
+  if not fits(g,footprint(template,anchor)):anchor=-1
+  return
+ if k=="repairall" and g.page=="estate":return repair_all(g)
+ if k.begins_with("plan:") and g.page=="estate":
+  var idx=int(k.substr(5))
+  if idx<0 or idx>=layouts.size():return
+  g.go("base")
+  selection=-1
+  template=idx
+  return
+ if k=="confirm" and template>=0 and anchor>=0:return place_group(g,anchor,true)
+ if k=="cancel":
+  reset_tools()
+  return
+ if k=="move" and find(g,selection):
+  moving=selection
+  return
  var now=Time.get_unix_time_from_system()
  if k.begins_with("pick:"):
   chosen=int(k.substr(5))
@@ -99,6 +133,7 @@ func act(g,k):
   "bagpage":bag_page+=1
   "fuel":return refuel(g)
   "wing":
+   anchor=-1
    wing=not wing
    selection=-1
    hover=-1
@@ -227,10 +262,11 @@ func draw(g):
  g.ui.tile(692,74,242,347,g.ui.GLASS)
  if not choosing:g.ui.tile(30,76,651,331,g.ui.GLASS,g.ui.FAINT)
  g.btn(316,8,257,("Питание %02d:%02d   +15 мин"%[left/60,left%60]) if powered else "Заправить • 1 топливо","b:fuel",powered,44)
- g.btn(585,8,267,"На юг  ↓" if wing else "На север  ↑","b:wing",false,44)
+ g.btn(585,8,131,"На юг  ↓" if wing else "На север  ↑","b:wing",false,44)
+ g.btn(726,8,126,"Штаб","estate",true,44)
  var x=701
  var tile=find(g,selection)
- g.btn(x+69,83,87,"Назад" if choosing else "Все","b:catalog",choosing)
+ if template<0 and moving<0:g.btn(x+69,83,87,"Назад" if choosing else "Все","b:catalog",choosing)
  if choosing:
   for j in cost.size():
    var item=cost.keys()[j]
@@ -243,6 +279,7 @@ func draw(g):
    g.label(Vector2(x0+34,y0+44),"%d дер."%cost[item],14,g.INK if chosen==j else g.GOLD)
    g.ui.hot(x0,y0,154,57,"b:pick:"+str(j))
   return
+ var draft=footprint(template,anchor) if template>=0 else {}
  for j in 200:
   var i=index(j)
   var p=start+Vector2(j%20,floor(j/20.0))*32
@@ -253,20 +290,35 @@ func draw(g):
   if b:
    g.rect(p+Vector2(3,3),Vector2(25,3) if b.rot==0 else Vector2(3,25),g.GOLD if b.hp>0 else Color.RED)
    icon(g,b.name,p+Vector2(6,8),g.WHITE if b.hp>0 else Color("fa614d"))
+  if draft.has(str(i)):
+   g.rect(p,Vector2(31,31),Color("1e685d"))
+   icon(g,draft[str(i)],p+Vector2(6,8),g.ui.MINT)
+  if b and b.hp<b.tier*100:g.draw_circle(p+Vector2(25,25),4,g.ui.RED)
   if selection==i or hover==i:g.draw_rect(Rect2(p,Vector2(31,31)),Color.RED if hover==i and (b or g.bag["Дерево"]<cost[cost.keys()[chosen]]) else g.ui.MINT,false,2)
+ if template>=0 or moving>=0:
+  var placing=template>=0
+  var label=layouts[template][0] if placing else "Перенос"
+  g.text_b(Vector2(x+10,123),label,20,g.WHITE)
+  g.label(Vector2(x,165),"Дерево   × %d"%price(template) if placing else find(g,moving).name,17,g.GOLD,225)
+  g.label(Vector2(x,217),"Выбери пустую клетку" if anchor<0 else "Проверь размещение",16,g.WHITE,225)
+  if anchor>=0:g.btn(x,240,225,"Построить","b:confirm",true)
+  if placing:g.btn(x,304,225,"Повернуть","b:turn",turned,48)
+  g.btn(x,361,225,"Отмена","b:cancel",false,48)
+  return
  var key=cost.keys()[chosen]
  g.btn(x,83,64,"<","b:prev")
  g.btn(x+161,83,64,">","b:next")
  g.label(Vector2(x,168),("%s • %d HP" % [tile.name,tile.hp]) if tile else ("%s • %d дер." % [key,cost[key]]),18,g.GOLD,225)
  g.btn(x,181,225,"Повернуть","b:rotate")
  if not tile:
-  g.ui.mark("base",Vector2(x+112,279),36,g.ui.AMBER)
+  g.btn(x,250,225,"Готовые планы","estate")
   g.label(Vector2(x,326),"Выбери клетку на плане",15,g.WHITE,225)
   g.label(Vector2(x,354),"Построено   %d / 300"%g.extra.blocks.size(),15,g.ui.MUTED,225)
   g.ui.meter(x+17,377,191,5,g.extra.blocks.size()/300.,g.ui.AMBER)
  if tile:
   g.btn(x,243,225,caption(tile,now),"b:use",true)
-  g.btn(x,305,225,"Снести","b:remove")
+  g.btn(x,305,116,"Перенос","b:move")
+  g.btn(x+122,305,103,"Снести","b:remove")
   g.btn(x,366,225,("Ремонт • 2 дерева" if tile.hp<tile.tier*100 else ("Улучшить • ур. %d"%(tile.tier+1) if tile.tier<4 else "Макс. уровень")),"b:fix")
  g.btn(36,412,162,"Верстак","craft")
  g.btn(207,412,155,"Рюкзак","bag")
@@ -295,3 +347,106 @@ func icon(g,item,p,color):
   var pts=PackedVector2Array()
   for j in range(0,line.size(),2):pts.append(p+Vector2(line[j],line[j+1]))
   g.draw_polyline(pts,color,1.8,true)
+
+var layouts=JSON.parse_string(FileAccess.get_file_as_string("res://layouts.json"))
+var plan_page=0
+var turned=false
+var template=-1
+var anchor=-1
+var moving=-1
+var repair_confirm=false
+func reset_tools():
+ turned=false
+ template=-1
+ anchor=-1
+ moving=-1
+ repair_confirm=false
+func price(id):
+ var total=0
+ for part in layouts[id][3]:total+=int(cost[part[2]])
+ return total
+func footprint(id,cell):
+ var result={}
+ if cell<0 or cell>=300:return result
+ var row=cell/20
+ for part in layouts[id][3]:
+  var x=cell%20+int(part[1 if turned else 0])
+  var y=row+int(part[0 if turned else 1])
+  if x>=20 or y>=15 or (row<10 and y>=10):return {}
+  result[str(y*20+x)]=part[2]
+ return result
+func fits(g,cells):
+ if cells.is_empty():return false
+ for id in cells:
+  if g.extra.blocks.has(id):return false
+ return true
+func place_group(g,cell,confirmed=false):
+ var cells=footprint(template,cell)
+ if not fits(g,cells):
+  anchor=-1
+  return g.tell("Выбери свободную площадку внутри сектора")
+ if not confirmed:
+  anchor=cell
+  return
+ var bill=price(template)
+ if g.bag.get("Дерево",0)<bill:return g.tell("Нужно дерева   × %d"%bill)
+ for id in cells:g.extra.blocks[id]={"name":cells[id],"rot":int(turned),"hp":100,"stock":{},"time":0,"tier":1}
+ g.add("Дерево",-bill)
+ reset_tools()
+ selection=cell
+ g.store()
+ g.tell("Готово   ·   Построек %d"%cells.size())
+func damaged(g):
+ return g.extra.blocks.values().filter(func(b):return b.hp<b.tier*100)
+func repair_all(g):
+ var broken=damaged(g)
+ var bill=broken.size()*2
+ if bill==0:return g.tell("Все постройки целы")
+ if g.bag.get("Дерево",0)<bill:return g.tell("Нужно дерева   × %d"%bill)
+ if not repair_confirm:
+  repair_confirm=true
+  return
+ g.add("Дерево",-bill)
+ for b in broken:b.hp=b.tier*100
+ repair_confirm=false
+ g.store()
+ g.tell("Отремонтировано   ·   %d"%broken.size())
+func estate(g):
+ var ui=g.ui
+ var w=g.screen.x
+ var left=round(w*.42)
+ var fort=g.fort
+ var broken=damaged(g).size()
+ var level=fort.s.level
+ var live=g.life.powered(g)
+ var stock=0
+ for b in g.extra.blocks.values():
+  for n in b.stock.values():stock+=int(n)
+ ui.heading("Штаб",fort.stages[level]+"    /    Постройки  %d из 300"%g.extra.blocks.size())
+ ui.item("Дерево",Vector2(w-231,32),26)
+ g.label(Vector2(w-207,39),str(int(g.bag.get("Дерево",0))),18,ui.AMBER)
+ ui.tile(30,75,left-44,308,ui.GLASS)
+ g.text_b(Vector2(50,110),"Состояние базы",21,ui.FG)
+ var details=["Защита","Питание","В сундуках","Повреждено"]
+ var values=["%d / %d"%[fort.strength(),fort.power()],g.radio.fmt(g.life.s.power_end-Time.get_unix_time_from_system()) if live else "Отключено","%d шт."%stock,"%d"%broken]
+ for i in 4:
+  var y=143+i*41
+  ui.mark(["shield","bolt","box","craft"][i],Vector2(61,y),24,ui.FG)
+  g.label(Vector2(85,y+6),details[i],16,ui.MUTED)
+  g.label(Vector2(left-159,y+6),values[i],16,ui.AMBER if i==3 and broken else ui.FG,142)
+ ui.button(44,308,left-72,("Подтвердить" if repair_confirm else "Починить всё")+"   ·   %d дер."%(broken*2) if broken else "Все постройки целы","b:repairall",broken>0,55)
+ g.text_b(Vector2(left+10,105),"Готовые планы",21,ui.FG)
+ ui.button(w-173,68,143,"Ещё   %d / 2  ›"%(plan_page+1),"b:plans",false,46)
+ for slot in 3:
+  var i=slot+3*plan_page
+  var y=120+slot*89
+  var bill=price(i)
+  var tint=ui.MINT if bill<=g.bag.get("Дерево",0) else ui.AMBER
+  ui.tile(left+7,y,w-left-37,80,ui.PANEL)
+  ui.mark(layouts[i][2],Vector2(left+40,y+39),35,ui.FG)
+  g.text_b(Vector2(left+70,y+32),layouts[i][0],18,ui.FG)
+  g.label(Vector2(left+70,y+59),layouts[i][1],15,ui.MUTED)
+  g.label(Vector2(w-166,y+46),"%d дер.  ›"%bill,17,tint,126)
+  ui.hot(left+7,y,w-left-37,80,"b:plan:"+str(i))
+ var width=(w-90)/4.
+ for i in 4:ui.button(30+i*(width+10),401,width,["План базы","Оборона","Мастерская","Войти в 3D"][i],["base","shield","craft","shelter"][i],i==3,56)

@@ -41,6 +41,7 @@ var locator=preload("res://locator.gd").new()
 var routes=preload("res://routes.gd").new()
 var pack=preload("res://pack.gd").new()
 var ui=preload("res://ui.gd").new()
+var story=preload("res://story.gd").new()
 var kit=preload("res://kit.gd").new()
 var fort=preload("res://defense.gd").new()
 func max_health():return cfg.hp+5*run.s.skills[0]+6*run.s.tech[9]
@@ -73,6 +74,7 @@ func _ready():
  locator.init(self)
  focus.init(self)
  pack.init(self)
+ story.init(self)
  view.init(self)
 
  farm()
@@ -96,6 +98,7 @@ func farm():
  view.set_land()
  pack.locate()
  radio.locate()
+ story.locate()
 func spawn(pos):
  run.spawn(pos)
 func tell(t):
@@ -127,6 +130,7 @@ func collect(o):
  tell(key+" +"+str(n))
  radio.s.scout+=1
  radio.progress(2)
+ story.progress("loot")
  routes.add(0)
  if o.id==3:routes.add(4)
  if o.id==2:routes.add(5)
@@ -168,6 +172,7 @@ func tick(dt):
  routes.sector()
  run.tick(dt)
  locator.tick()
+ story.tick(dt)
  if hp<=0:
   run.death()
   go("dead")
@@ -182,6 +187,7 @@ func go(s):
   routes.pending=-1
   view.change_outfit()
  if radio.s!=null:radio.update_time()
+ if s!=page:base.reset_tools()
  if s=="base":
   base.pointer=-1
   base.choosing=false
@@ -221,6 +227,9 @@ func action(k):
  tone(0)
  if k.begins_with("project:"):
   run.project_claim(int(k.substr(8)))
+  return
+ if k.begins_with("plot:"):
+  story.action(k.substr(5))
   return
  if k=="unlock":
   focus.target=null
@@ -282,7 +291,8 @@ func action(k):
    if value.length()<2:
     ui.profile_note="Введите минимум два символа"
     return
-   if extra.nick=="" and kills==0:
+   var fresh=extra.nick=="" and kills==0
+   if fresh:
     for item in ["Вода","Ягоды","Бинт"]:add(item,2)
     add("Искра",1)
     add("Заряды",35)
@@ -290,7 +300,8 @@ func action(k):
    extra.nick=value
    ui.input.release_focus()
    store()
-   go("")
+   if fresh:story.open()
+   else:go("")
    return
   "lens":
    extra.lens=(int(extra.lens)+1)%4
@@ -502,6 +513,7 @@ func _draw():
   ui.tile(20,12,216,50,ui.GLASS)
   ui.mark("base",Vector2(46,37),25,ui.MINT)
   label(Vector2(68,43),"Убежище  ·  %d/300"%extra.blocks.size(),16,WHITE)
+  ui.button(247,12,132,"Штаб","estate",false,50)
   ui.tile(w-182,12,162,50,ui.GLASS)
   for j in 3:
    var x=w-182+j*54
@@ -536,6 +548,13 @@ func _draw():
    ui.recovery(w,h)
   else:
    ui.iconbtn(w-84,7,"close",parent_page(),false,51,46)
+   if page=="story":
+    story.draw()
+    return
+   if page=="estate":
+    base.estate(self)
+    toast(w,h)
+    return
    if page in ["base","chest"]:base.draw(self)
    if page=="bag":ui.bag()
    if page=="armory":ui.armory()
@@ -576,6 +595,7 @@ func restore():
 func _exit_tree():
  focus.reset()
  focus.g=null
+ story.g=null
  locator.g=null
  ui.g=null
  routes.g=null
@@ -614,6 +634,8 @@ func _notification(what):
 func parent_page():
  match page:
   "","dead","profile","legal":return "title"
+  "story":return story.back
+  "estate":return "base"
   "projects":return "tasks"
   "local":return "map"
   "book":return origin_book

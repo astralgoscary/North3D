@@ -337,6 +337,7 @@ func human(f,k,zone,big=false,outfit=0,lens=0,paint=[]):
  f.polished=false
 static var canine_data=JSON.parse_string(FileAccess.get_file_as_string("res://dogs.json"))
 func dog(f,breed_id):
+ f.furry=true
  var id=breed_id%4
  var breed=canine_data.breeds[breed_id-4] if breed_id>=4 else null
  canine=true
@@ -482,6 +483,7 @@ func dog(f,breed_id):
    for j in [-1,1]:f.box(.017*j,-.38,.106,.006,.029,.009,Color(socks).darkened(.38))
    if breed_id==29:f.roundform(Vector3(0,-.271,0),.134,.125,.126,fur,6)
   legs.append(f.part(self,Vector3(.102 if i%2 else -.102,.414,.241 if i<2 else -.241),limb_key))
+ f.furry=false
  pet_type=id
  scale=Vector3.ONE*[1.04,1.27,.85,1.19][id]
  if breed:

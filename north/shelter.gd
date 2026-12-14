@@ -25,6 +25,7 @@ func build(view):
  clear.zone=0
  clear.site=0
  clear.rng.seed=38
+ f.finish=.65
  f.box(0,-.14,0,86,.28,78,"526d49")
  for i in 220:
   var x=clear.rr(-23,23)
@@ -32,9 +33,18 @@ func build(view):
   f.ring(Vector3(x,.004, z),clear.rr(.8,2.2),.005,.95,1,"5b774b",6)
  var dirt=f.part(self)
  dirt.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var grade=int(g.fort.s.level)
+ var floor_set=[["866f50","93795a"],["926748","a77b53"],["53666a","5e7275"],["374b58","405666"]][grade]
  for i in 20:
   for j in range(-5,10):
-   f.box((i-9.5)*1.52,.028,(j-4.5)*1.52,1.49,.044,1.49,("817453" if (i+j)%2==0 else "847655"))
+   f.box((i-9.5)*1.52,.028,(j-4.5)*1.52,1.49,.044,1.49,floor_set[(i+j)%2])
+   if grade>0:
+    var x=(i-9.5)*1.52
+    var z=(j-4.5)*1.52
+    if grade==1:
+     for d in [-.38,0,.38]:f.box(x+d,.051,z,.014,.004,1.46,"694c36")
+    elif i in [8,11]:
+     f.box(x+(.59 if i==8 else -.59),.054,z,.09,.006,1.27,"e5ac54" if grade==2 else "84e1ce")
  for s in [-1,1]:
   for j in 20:
    f.box((j-9.5)*1.52,.057,(-15.101 if s<0 else 7.501),1.32,.009,.059,"dab573")
@@ -265,6 +275,26 @@ func camp(view):
    f.box(tip.x,tip.y-.06,tip.z,.084,.136,.084,"243038")
    f.ring(tip-Vector3.UP*.196,.136,.166,.136,.88,"f8e595" if j%3 else "ff8229",6)
    prev=tip
+ # Signal posts at the entrance, outside the building grid.
+ for side in [-1,1]:
+  f.pivot(Vector3(1.94*side,0,10.63),0)
+  var metal="364750" if level>1 else "724632"
+  var glow="88ffdc" if view.g.life.powered(view.g) else "ffbf59"
+  f.box(0,.21,0,.56,.42,.58,"36424b")
+  f.box(0,.93,0,.22,1.76,.22,metal)
+  for j in level+1:f.box(0,.62+j*.18,0,.26,.092,.26,glow)
+  f.box(0,1.72,0,.48,.12,.48,"203243")
+  f.ring(Vector3(0,1.99,0),.19,.43,.19,1.,glow,8)
+  f.box(0,2.25,0,.53,.12,.53,metal)
+  if level>=2:
+   f.box(side*.4,1.58,0,.71,.055,.055,"d2cec0")
+   f.box(side*.5,1.12,0,.45,.86,.044,"177775")
+   f.box(side*.5,1.19,0,.3,.085,.05,"f2db9e")
+   f.box(side*.5,1.19,0,.085,.3,.05,"f2db9e")
+  f.pivot()
+ for i in 7:
+  f.box(0,.029,7.78+i*.39,3.16,.056,.37,"72503b" if level<2 else "465564")
+  for side in [-1,1]:f.box(1.41*side,.062,7.78+i*.39,.068,.013,.28,"ffd080")
  f.part(self)
  electric=OmniLight3D.new()
  add_child(electric)

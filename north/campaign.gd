@@ -130,6 +130,7 @@ func hit(e,n,by_pet=false):
  if e.hp>0:return
  g.mobs.erase(e)
  g.kills+=1
+ g.story.progress("kill")
  g.radio.kill(e.pos)
  g.routes.add(1)
  if by_pet:g.routes.add(3)
@@ -523,14 +524,15 @@ func menu():
   daily_reset()
   var q=int(s.quest)
   var ready=q<13 and conditions()[q]
-  card(0,c.quests[q] if q<13 else "История завершена","Забрать 15 монет и 35 опыта" if ready else "Сюжет   %d / 13"%q,"ctasks:3" if q<13 else "",ready)
+  card(0,c.quests[q] if q<13 else "История завершена","Забрать 15 монет и 35 опыта" if ready else "Путь   %d / 13"%q,"ctasks:3" if q<13 else "",ready)
   for i in 3:
    var need_count=[10,5,1][i]
    var done=i in s.orders
    var claimable=not done and s.daily[i]>=need_count
    var detail="Забрать 20 монет" if claimable else "Сегодня   %d / %d    ·    20 монет"%[s.daily[i],need_count]
    card(i+1,["Победи 10 врагов","Собери 5 ресурсов","Создай предмет"][i],"Получено" if done else detail,"" if done else "ctasks:"+str(i),claimable)
-  progress_panel("Сюжет   %d / 13"%q,"Задания на сегодня   %d / 3"%s.orders.size(),q/13.,["map","craft"],["Карта","Мастерская"])
+  g.ui.button(g.screen.x-580,265,213,"Последний рейс","plot:open",false,52)
+  progress_panel("Путь   %d / 13"%q,"Задания на сегодня   %d / 3"%s.orders.size(),q/13.,["map","craft"],["Карта","Мастерская"])
   var count=0
   for row in projects:
    if not row[0] in s.projects and project_value(row[0])>=row[4]:count+=1
@@ -553,6 +555,7 @@ var pass_tab=0
 func rewards():g.radio.claim()
 func coach():
  horde.hud()
+ if g.story.hud():return
  if horde.active():return
  if s.step>=c.tutorial.size() or danger_time()<INF or g.extra.get("guard",0)>0:return
  var i=int(s.step)
@@ -580,6 +583,7 @@ func radar():
   var pos=p+scope(e.pos)
   g.draw_circle(pos,4 if e.boss>=0 else 2.4,tint,true,-1,true)
   if e.mode=="hunt":g.draw_arc(pos,4.8+.7*sin(g.clock*5),0,TAU,16,Color(tint,.58),1,true)
+ if g.story.have_marker():g.ui.mark("star",p+scope(g.story.spot),20,g.ui.MINT)
  if g.pack.available():g.ui.mark("pets",p+scope(g.pack.spot),18,g.ui.MINT)
  if not z() in s.pumps:g.ui.mark("oil",p+scope(rig),14,g.GOLD)
  if event_pos!=Vector2.ZERO:g.ui.mark("radio",p+scope(event_pos),15,Color.CYAN)

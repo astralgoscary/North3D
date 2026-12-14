@@ -80,6 +80,7 @@ func init(world):
 func quality():
  var q=clampi(int(g.extra.get("quality",1)),0,2)
  g.extra.quality=q
+ f.mat.set_shader_parameter("material_level",q)
  var viewport=get_viewport()
  viewport.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][q]
  viewport.scaling_3d_scale=[.70,.9,1.0][q] if OS.has_feature("android") else 1.0
@@ -345,6 +346,7 @@ func update(dt):
  land.beam.rotation.z=sin(time*1.7)*.21 if g.run.z() in g.run.s.pumps else -.12
  camera(dt,h)
  effects(dt)
+ token("story",g.story.spot if g.story.have_marker() else Vector2.ZERO,"49fbc8")
  token("stash",g.radio.cache_pos if g.radio.has_cache() else Vector2.ZERO,"e673ff")
  token("event",g.run.event_pos,"45ffff")
  var grave=g.run.s.grave
@@ -462,6 +464,7 @@ func hud():
     g.draw_line(q,q+v*(8-age*32),Color(1,.75,.32,1-age/.22),2)
   g.text_b(p+Vector2(1,2),str(d[2]),20,g.INK)
   g.text_b(p,str(d[2]),20,g.GOLD)
+ if g.story.active() and not g.run.horde.active():return
  if g.locator.guide():return
  if not g.run.z() in g.run.s.pumps:g.run.arrow(g.run.rig,g.GOLD)
  if g.run.target()!=null:g.run.arrow(g.run.target(),Color("ff4d38"))
@@ -522,6 +525,13 @@ func token(id,at,col):
   f.box(0,.373,.371,.241,.192,.063,"192835")
   f.box(0,.369,.406,.133,.081,.028,"89fcfa")
   f.ring(Vector3.UP*1.32,.26,.38,.26,.05,col,5)
+  if id=="story":
+   f.box(0,.86,0,.68,.41,.48,"b64f31")
+   f.box(0,.889,.249,.51,.23,.028,"182638")
+   for j in 5:f.box(-.18+j*.09,.88,.266,.045,.07+.101*absf(sin(j)),.021,"49fbc8")
+   f.ring(Vector3(-.27,1.51,0),.048,1.08,.048,.6,"98acaa",6)
+   f.ring(Vector3(-.27,2.05,0),.096,.119,.096,1,"ff8c21",6)
+   f.ring(Vector3(0,1.58,0),.26,.23,.26,1,col,5)
   tokens[id]=f.part(field)
  tokens[id].position=point(at,.05+.041*sin(time*3))
 var spin=0.0

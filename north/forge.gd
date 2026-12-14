@@ -9,6 +9,8 @@ var contact=ShaderMaterial.new()
 var disc=PlaneMesh.new()
 var wind=false
 var polished=false
+var furry=false
+var timber={}
 var finish=0.0
 var lumens={}
 var metals={}
@@ -30,7 +32,9 @@ func _init():
  disc.size=Vector2.ONE
  for col in ["4fc1cd","ffc950","53f1b0","ff4f7c","59edff","bffff4","89fcfa","ff3413","ff3a14","ff8229","ffbc38","ffc050","d1ff47","49fbc8","ff8c21","83e2ff","ff4836","c5e652","7cfeaa","ffaf43","9cf7ff","ff5827","f8e595"]:
   lumens[Color(col)]=true
- for col in ["98acaa","64737a","344654","f5b649","43525a","38515f","95b0ac","465668","394757","334755","365867","526880","273c48","213941","192835","313e49"]:
+ for col in ["926748","a77b53","72503b","594139","724632","ae7641","846a4b","9f6337","835332","925632","915032"]:
+  timber[Color(col)]=true
+ for col in ["98acaa","374b58","405666","364750","465564","53666a","5e7275","64737a","344654","f5b649","43525a","38515f","95b0ac","465668","394757","334755","365867","526880","273c48","213941","192835","313e49"]:
   metals[Color(col)]=true
 func shade(parent,diameter,depth,y=.045):
  var n=MeshInstance3D.new()
@@ -48,6 +52,10 @@ func face(a,b,c,d,col):
  var raw=Color(col)
  var color=raw.srgb_to_linear()
  color.a=finish if finish>0.0 else (.5 if lumens.has(raw) else (.85 if metals.has(raw) else (.01 if wind else .24)))
+ if finish==0. and color.a==.24:
+  if furry:color.a=.40
+  elif timber.has(raw):color.a=.30
+  elif polished:color.a=.57
  var gradient=absf(a.y-b.y)>.024 and absf(n.y)<.95
  var lower=color.darkened(.23) if gradient else color
  for p in [a,b,c,d]:

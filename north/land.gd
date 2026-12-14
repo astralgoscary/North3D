@@ -229,8 +229,10 @@ func terrain():
   patch(v+Vector3.UP*.0045,rr(.45,3.4)*.58,rr(.42,2.0)*.58,col.lightened(rr(-.12,.078)),5,i*2.4)
  f.finish=0.
  undergrowth()
+ f.finish=.17
  f.box(31.3,.002,25,4.4,.018,102,"6e6658")
  f.box(31.3,.015,25,3.57,.013,102,"50565a")
+ f.finish=0.
  for i in 27:
   f.box(31.3,.033,i*2-1,.087,.012,1.1,"d6bc82")
  for i in 230:
