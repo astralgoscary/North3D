@@ -242,13 +242,15 @@ func day(portrait):
  var horizon=Color("ffac67").lerp(Color("fbe7c6"),sun_arc)
  sky.sky_top_color=Color("397ba4").lerp(Color("0a183c"),darkness)
  sky.sky_horizon_color=Color("ffbe73") if portrait else horizon.lerp(Color("3a456b"),darkness)
- var air_color=Color(["accbc6","75aea3","efbf94","bddaea","c77667"][z])
+ var air_color=Color(["c7d2a0","7bb2a2","e7b48c","b9d9eb","bf7061"][z])
  env.fog_light_color=Color("738bb6") if portrait else air_color.lerp(Color("ed9263"),dusk*.51).lerp(Color("25315a"),darkness)
- env.fog_density=.014 if portrait else .006+darkness*.009+.003*dusk
- env.ambient_light_color=Color("b1dafa") if portrait else Color("c7d9fb").lerp(Color("7297e4"),darkness)
+ env.fog_density=.012 if portrait else .005+darkness*.009+.004*dusk
+ env.adjustment_saturation=1.04 if portrait else [1.02,.93,1.08,.91,.96][z]
+ env.adjustment_contrast=1.09 if portrait else lerpf(1.12,1.03,darkness)
+ env.ambient_light_color=Color("b1dafa") if portrait else Color(["cbdace","b0d8d1","ffd4bd","c7d9fb","e8c7ca"][z]).lerp(Color("7297e4"),darkness)
  env.ambient_light_energy=.87 if portrait else lerpf(.65,.38,darkness)
  sun.light_energy=1.86 if portrait else 1.65-.42*dusk-.99*darkness
- sun.light_color=Color("a8fff7") if portrait else Color("ffae73").lerp(Color("fff3dc"),sun_arc).lerp(Color("84b5ff"),darkness)
+ sun.light_color=Color("ffe2aa") if portrait else Color("ffae73").lerp(Color("fff3dc"),sun_arc).lerp(Color("84b5ff"),darkness)
  var yaw=-52.+minf(hour,.65)*150.-97.5*smoothstep(.66,.94,hour)
  sun.rotation_degrees=Vector3(-21,131,0) if portrait else Vector3(-29-30*sun_arc-14*darkness,yaw,0)
  if g.place>=32 and g.page=="":

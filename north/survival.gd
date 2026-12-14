@@ -46,12 +46,33 @@ func jobs(id):
 func duration(g,r):
  var speed=(1-.05*g.run.s.skills[2])*(1-.06*g.run.s.tech[13])
  if built(g,config.stations[int(r[3])]):speed*=config.acceleration
+ speed*=1.-g.run.benefit(3)*.01
  if powered(g):speed*=config.powered
  return maxi(5,ceili(r[1]*speed))
+var from_stock=false
+func chests(g):
+ return g.extra.blocks.values().filter(func(b):return b.name=="Сундук" and b.hp>0)
+func supply(g,key):
+ var n=g.bag.get(key,0)
+ if from_stock:
+  for box in chests(g):n+=box.stock.get(key,0)
+ return n
+func pay(g,key,n):
+ var held=mini(n,int(g.bag.get(key,0)))
+ g.add(key,-held)
+ n-=held
+ if n<=0:return
+ for box in chests(g):
+  var qty=mini(n,int(box.stock.get(key,0)))
+  if qty<=0:continue
+  box.stock[key]-=qty
+  if box.stock[key]==0:box.stock.erase(key)
+  n-=qty
+  if n==0:return
 func limit(g,r,line):
  var count=maxi(0,int(config.capacity)-line.size())
  for k in r[2]:
-  count=mini(count,floori(g.bag.get(k,0)/float(r[2][k])))
+  count=mini(count,floori(supply(g,k)/float(r[2][k])))
  return count
 func completion(g,r,line,amount,now):
  var start=now if line.is_empty() else maxf(now,line.back()[0])
@@ -65,10 +86,10 @@ func craft(g,i,amount=1):
  var line=jobs(id)
  if line.size()+amount>config.capacity:return g.tell("В очереди нет места для всей партии")
  for k in r[2]:
-  if g.bag.get(k,0)<amount*r[2][k]:return g.tell("Не хватает • "+k)
+  if supply(g,k)<amount*r[2][k]:return g.tell("Не хватает • "+k)
  # Validate the full batch before consuming anything. Keep one entry per job
  # so existing saves, offline completion and daily progress agree.
- for k in r[2]:g.bag[k]-=amount*r[2][k]
+ for k in r[2]:pay(g,k,int(amount*r[2][k]))
  var start=completion(g,r,line,0,Time.get_unix_time_from_system())
  var seconds=duration(g,r)
  for n in amount:
@@ -86,6 +107,7 @@ func finish(g):
  if done.is_empty():return
  for q in done:
   s.queue.erase(q)
+  g.run.practice(3)
   g.add(q[1],int(q[3]) if q.size()>3 else 1)
   s.xp+=config.xp
   g.run.s.daily[2]+=1
@@ -160,6 +182,8 @@ func command(g,key):
  if key!="salvage":pending=-1
  if p[0] in ["mode","next","pick"]:batch=1
  match p[0]:
+  "stock":
+   if g.page=="craft" and mode==0:from_stock=not from_stock
   "amount":
    if mode==0:batch=clampi(i,1,maxi(1,int(config.capacity)-jobs(station).size()))
   "order":
@@ -198,6 +222,7 @@ func draw(g):
  var line=jobs(station)
  var now=Time.get_unix_time_from_system()
  ui.heading("Мастерская","Ур. %d     •     %d монет     •     %s"%[g.run.lv(),g.bag.get("Монеты",0),"Есть питание" if powered(g) else "Без питания"])
+ if mode==0:ui.button(w-317,7,217,"Рюкзак + сундуки" if from_stock else "Только рюкзак","work:stock",from_stock,46)
  for j in 6:
   var dx=(w-60)/6
   ui.button(30+j*dx,68,dx-5,config.stations[j],"work:station:"+str(j),j==station and mode!=1,47)
@@ -249,7 +274,9 @@ func draw(g):
    var y=199+30*j
    ui.item(k,Vector2(x+32,y-6),23)
    g.label(Vector2(x+56,y),k,16)
-   var have=g.bag.get(k,0)
+   var have=supply(g,k) if mode==0 else g.bag.get(k,0)
+   var stored=have-g.bag.get(k,0)
+   if stored>0:g.label(Vector2(x+width-227,y),"+%d в базе"%stored,13,ui.BLUE,100)
    var required=amount*bill[k]
    g.label(Vector2(x+width-133,y),"+ %d"%bill[k] if mode==1 else "%d / %d"%[have,required],16,ui.MINT if have>=required or mode==1 else ui.AMBER,113)
    j+=1
@@ -286,6 +313,7 @@ func draw(g):
    if amount>available:title="Не хватает ресурсов"
    if amount>1 or line.size()>0:
     tip="Заказов  %d   ·   %d с на каждый   ·   +%d опыта"%[amount,duration(g,r),amount*config.xp] if amount>1 else "Время до готовности с учётом очереди"
+   if from_stock:tip="Сначала расходуется запас из рюкзака"
    var pad=x+17
    ui.button(pad,319,48,"−","work:amount:"+str(amount-1),false,58)
    g.text_b(Vector2(pad+66,355),str(amount),20,ui.FG)

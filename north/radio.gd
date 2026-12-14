@@ -141,7 +141,8 @@ func progress(type,amount=1):
 func complete():
  var d=defn()
  g.add(d[3],d[4])
- var coins=payout(kind())
+ r.practice(5)
+ var coins=payout(kind())+r.benefit(5)
  g.add("Монеты",coins)
  g.life.s.xp+=60
  s.signals+=10
@@ -287,7 +288,7 @@ func bulletin():
  if prog>0:g.rect(Vector2(51,201),Vector2((x-158)*clampf(prog/d[2],0.,1.),6),accent)
  g.label(Vector2(x-101,210),"%d / %d"%[prog,d[2]],15,accent,65)
  ui.item(d[3],Vector2(63,235),22)
- g.label(Vector2(84,241),"%s × %d   ·   %d монет   ·   60 опыта"%[d[3],d[4],payout(kind() if is_live else next[0])],16,ui.AMBER)
+ g.label(Vector2(84,241),"%s × %d   ·   %d монет   ·   60 опыта"%[d[3],d[4],payout(kind() if is_live else next[0])+r.benefit(5)],16,ui.AMBER)
  var where=int(s.mission.site) if is_live and fixed_site() else g.place
  ui.button(50,254,x-86,"В путь  ·  "+c.places[where] if is_live else "Вернуться на вылазку","cmap:"+str(where) if g.place!=where else "",true,48)
  ui.tile(30,328,x-46,71,ui.PANEL)

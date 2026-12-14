@@ -8,18 +8,44 @@ var regions={}
 var names=["Карта","Убежище","Рюкзак","Верстак","Нефть","Технологии","Спутники","Навыки","Задания","Рынок","Бестиарий","Пропуски","Эфир","Арсенал","Оборона","Персонаж"]
 var links=["map","base","bag","craft","oil","lab","pets","skills","tasks","trade","book","pass","radio","armory","shield","profile"]
 var items={"Ягоды":"food","Паёк":"food","Вода":"water","Морс":"water","Фляга":"water","Антирад":"lab","Аптечка":"quick","Бинт":"roll","Ткань":"roll","Кожа":"coat","Дерево":"wood","Доски":"wood","Топор":"craft","Кирка":"hammer","Камень":"metal","Корм":"pets","Топливо":"oil","Нефть":"oil","Аккумулятор":"bolt","Компас":"map","Амулет":"star","Термос":"water","Детали":"gear","Рюкзак":"bag","Сапоги":"boot","Провода":"bolt","Заряды":"bolt","Радио":"radio","Шлем":"helm","Броня":"coat","Монеты":"coin","Плата":"chip","Электроника":"chip","Железо":"metal","Металлолом":"metal","Кислота":"lab","Фонарь":"eye"}
-const FG=Color("f3f6ff")
-const MINT=Color("72f3cf")
-const AMBER=Color("ffbd72")
-const MUTED=Color("b1c4df")
-const BLUE=Color("97c8ff")
-const INK=Color("0c1527")
-const PANEL=Color("1b2b44")
-const FAINT=Color("b2cff222")
+const FG=Color("fcfaf0")
+var MINT=Color("76f5cb")
+var AMBER=Color("ffb757")
+var MUTED=Color("b5cfce")
+var BLUE=Color("98dafe")
+var INK=Color("09181d")
+var PANEL=Color("183139")
+const FAINT=Color("bde9dd28")
 const RED=Color("ff795f")
-const GLASS=Color("0c1529ed")
-const RIM=Color("a5d7e541")
+var GLASS=Color("07191eee")
+var RIM=Color("92cfc958")
 var input=LineEdit.new()
+var stencil=preload("res://field_marks.svg")
+var field_ids={}
+var palette=0
+const THEMES=["Лагерь","Лагуна","Иней"]
+func apply_palette():
+ palette=clampi(int(g.extra.get("palette",0)),0,2)
+ var colors=[
+  ["b8df82","f2bb59","c6cdbb","b1d8c1","141a16","323c30","161f19ee","acbc8a69"],
+  ["76f5cb","ffb757","b5cfce","98dafe","09181d","183139","07191eee","92cfc958"],
+  ["92dfff","ffab83","bccce0","bcb9ff","101728","233249","101b2cf2","a3c0ed62"]
+ ][palette]
+ MINT=Color(colors[0])
+ AMBER=Color(colors[1])
+ MUTED=Color(colors[2])
+ BLUE=Color(colors[3])
+ INK=Color(colors[4])
+ PANEL=Color(colors[5])
+ GLASS=Color(colors[6])
+ RIM=Color(colors[7])
+ skins.clear()
+ for mode in ["normal","focus"]:
+  var frame=input.get_theme_stylebox(mode)
+  frame.bg_color=PANEL
+  frame.border_color=AMBER if mode=="focus" else RIM
+ input.add_theme_color_override("caret_color",AMBER)
+ input.add_theme_color_override("font_placeholder_color",MUTED)
 var zone=0
 var entry=0
 var book_page=0
@@ -46,12 +72,21 @@ func init(game):
   frame.content_margin_right=13
   frame.set_corner_radius_all(4)
   input.add_theme_stylebox_override(state,frame)
+ var symbols=glyphs.slice(0,20)+["shield","box","check","Компас"]
+ for i in symbols.size():field_ids[symbols[i]]=Rect2((i%8)*96,(i/8)*96,96,96)
+ apply_palette()
  input.text_submitted.connect(func(_t):input.release_focus())
  input.hide()
 func mark(k,p,size=30,color=FG):
  var bright=color==FG or color==accent() or color==AMBER or color==MINT or color==BLUE
  var src=regions.get(k,regions.box)
  var target=Rect2((p-Vector2.ONE*size*.5).round(),Vector2.ONE*roundf(size))
+ if palette==0 and field_ids.has(k):
+  g.draw_texture_rect_region(stencil,target,field_ids[k],color)
+  return
+ if palette==0 and bright and k in ["tune","gear","badge","armory","exit","sound","muted","sort","star","hammer","clock","coin","bolt","next","prev","vital"]:
+  g.draw_texture_rect_region(atlas,target,src,color)
+  return
  g.draw_texture_rect_region(enamel if bright else atlas,target,src,Color.WHITE if bright else color)
 # A short, local response keeps taps visible when an action stays on this page.
 var pressed_key=null
@@ -64,43 +99,42 @@ func pressed(k):
 func reaction(k):
  if k!=pressed_key or pressed_page!=g.page:return 0.
  return maxf(0.,1.-(Time.get_ticks_msec()-pressed_at)/170.)
-var ridges=preload("res://ridges.svg")
+var ridges=preload("res://horizons.svg")
 var skins={}
+var chart=preload("res://isobars.svg")
+var aids=false
 func category():
- if g.page in ["estate","base","craft","shield","oil","chest","horde","shelter"]:return 1
+ if g.page in ["estate","garden","base","craft","shield","oil","chest","horde","shelter"]:return 1
  if g.page in ["skills","armory","pets","profile","styles"]:return 2
  if g.page in ["lab","book","trade","pass","vendor","settings","legal"]:return 3
  return 0
 func accent():
- return [MINT,AMBER,BLUE,Color("e5b1ff")][category()]
+ return [MINT,AMBER,BLUE,Color("e2d09a") if palette==0 else Color("ffb1b5")][category()]
 func backdrop(w,h):
  var tint=accent()
- var a=INK.lerp(tint,.115)
- var b=Color("060d18").lerp(tint,.035)
- g.draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(w,0),Vector2(w,h),Vector2(0,h)]),PackedColorArray([a,b,b,Color("101b30")]))
- # Distant ridges drawn behind the controls.
- for j in 3:
-  var peaks=PackedVector2Array([Vector2(0,h)])
-  for i in 25:
-   var span=w*i/24.
-   var y=h*(.51+.14*j+.07*sin(i*1.75+j)+.038*sin(i*.77-j)+.021*cos(i*3.7))
-   peaks.append(Vector2(span,y))
-  peaks.append(Vector2(w,h))
-  g.draw_colored_polygon(peaks,Color(tint,.022))
- if g.page=="hub":return
- g.rect(Vector2(0,0),Vector2(w,60),Color("060d19ca"))
- g.rect(Vector2(29,60),Vector2(w-58,1),FAINT)
- g.rect(Vector2(30,59),Vector2(65,3),tint)
+ var a=INK.lerp(tint,.16)
+ var b=INK.darkened(.49)
+ g.draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(w,0),Vector2(w,h),Vector2(0,h)]),PackedColorArray([a,b,b,PANEL.darkened(.17)]))
+ if not g.extra.contrast:g.draw_texture_rect(chart,Rect2(0,0,w,h),false,Color(tint,.094))
+ g.rect(Vector2(0,0),Vector2(w,60),Color(INK,.96))
+ g.rect(Vector2(0,60),Vector2(w,1),Color(tint,.26))
+ g.rect(Vector2(0,15),Vector2(4,30),tint)
+ for i in 3:g.rect(Vector2(28+i*12,59),Vector2(8,3),Color(tint,1.-i*.23))
 func tile(x,y,w,h,col,outline=FAINT):
  if w<=0 or h<=0:return
- var radius=mini(13,int(minf(w,h)*.21))
+ var radius=mini(3 if palette==0 else 10,int(minf(w,h)*.17))
+ if palette==0 and col.b>col.r and col.v<.58:col=Color(PANEL.lerp(INK,clampf(1.-col.v*3.,0.,1.)),col.a)
+ elif col.b>col.g+.04 and col.v<.5:col=Color(col.r*.86,col.g*1.14,col.b*.87,col.a)
+ if g.extra.get("contrast",false) and col.a>.69 and col.v<.57:
+  col=Color(col.darkened(.37),1.)
+  if outline.a>.06:outline=Color(outline,.6)
  var key=Vector3i(col.to_rgba32(),outline.to_rgba32(),radius)
  var style=skins.get(key)
  if style==null:
   style=StyleBoxFlat.new()
   style.bg_color=col
   style.set_corner_radius_all(radius)
-  style.corner_detail=5
+  style.corner_detail=1 if palette==0 else 4
   style.border_color=outline
   if outline.a>0 and h>8:style.set_border_width_all(1)
   if skins.size()<240:skins[key]=style
@@ -109,22 +143,22 @@ func hot(x,y,w,h,k):
  g.buttons.append([Rect2(x,y,w,h),k])
 func surface(x,y,w,h,on,bg):
  var tint=accent()
- var base=Color("172439").lerp(tint,.095).lerp(bg,.3)
+ var base=PANEL.lerp(tint,.105).lerp(bg,.12)
  if h>=42:tile(x,y+2,w,h,Color("03091385"),Color.TRANSPARENT)
- tile(x,y,w,h,AMBER if on else base,Color("ffe0b0") if on else Color(tint,.29))
+ tile(x,y,w,h,AMBER if on else base,Color("ffda90") if on else Color(tint,.34))
  if not on and w>32 and h>=42:g.rect(Vector2(x+12,y+1),Vector2(w-24,1),Color(tint,.095))
 func iconbtn(x,y,id,k,on=false,w=54,h=54):
  var press=reaction(k)
  var close=id=="close"
  if close:
   var center=Vector2(x+w*.5,y+h*.5)
-  g.draw_circle(center,21,Color("213147").lerp(accent(),press*.36),true,-1,true)
+  g.draw_circle(center,21,PANEL.lerp(accent(),press*.36),true,-1,true)
   g.draw_circle(center,21,Color(accent(),.4),false,1.25,true)
  else:surface(x,y,w,h,on,Color("202d46").lerp(accent(),press*.44))
  mark(id,Vector2(x+w*.5,y+h*.5),min(24 if close else 28,h-12)-press*3,INK if on else FG)
  hot(x,y,w,h,k)
 func heading(title,sub=""):
- var id={"trail":"pets","story":"radio","estate":"base","projects":"gear","legal":"info","craft":"craft","bag":"bag","map":"map","shield":"shield","armory":"armory","horde":"horde","settings":"tune"}.get(g.page,g.page if g.page in glyphs else "Компас")
+ var id={"mastery":"badge","garden":"Ягоды","trail":"pets","story":"radio","estate":"base","projects":"gear","legal":"info","craft":"craft","bag":"bag","map":"map","shield":"shield","armory":"armory","horde":"horde","settings":"tune"}.get(g.page,g.page if g.page in glyphs else "Компас")
  g.draw_circle(Vector2(45,31),21,Color(accent(),.12),true,-1,true)
  mark(id,Vector2(45,31),29,accent())
  g.text_b(Vector2(70,40),title,23,FG)
@@ -143,7 +177,7 @@ func color(k):
 func item(k,p,sz):
  mark(item_id(k),p,sz,FG)
 const SIGN={
- "trail:open":"pets","trail:go":"pets","trail:search":"pets","plot:open":"radio","plot:go":"map","plot:claim":"badge","plot:history":"book","estate":"base","all_tracks":"badge","projects":"gear","kit:labready":"check","kit:labindex":"hub","lab":"lab","tasks":"tasks","skills":"skills","radio":"radio","hub":"check","":"resume","new":"rotate","start":"check","learn":"guide","craft":"craft","armory":"armory","bag":"bag","shelter":"base","shield":"shield","horde":"horde",
+ "mastery":"badge","garden":"Ягоды","b:restock":"box","b:farmplan":"hammer","aids":"tune","work:stock":"box","trail:open":"pets","trail:go":"pets","trail:search":"pets","plot:open":"radio","plot:go":"map","plot:claim":"badge","plot:history":"book","estate":"base","all_tracks":"badge","projects":"gear","kit:labready":"check","kit:labindex":"hub","lab":"lab","tasks":"tasks","skills":"skills","radio":"radio","hub":"check","":"resume","new":"rotate","start":"check","learn":"guide","craft":"craft","armory":"armory","bag":"bag","shelter":"base","shield":"shield","horde":"horde",
  "legal":"info","trade":"trade","vendor":"vendor","pass":"pass","map":"map","base":"hammer","claim":"star","profile":"helm","look":"coat","lens":"eye","title":"undo",
  "kit:consume":"quick","kit:equip":"coat","kit:assign":"stack","kit:fix":"craft","kit:reserve":"box","kit:discard":"bin","kit:split":"split","kit:scroll":"next",
  "dog:roster":"pets","dog:atlas":"book","dog:den":"base","dog:travel":"map","dog:tame":"pets","dog:take":"pets","dog:train":"skills","dog:breed":"pets","dog:build":"hammer",
@@ -156,7 +190,7 @@ func button(x,y,w,t,k,on=false,h=54):
  var tint=Color("213946").lerp(Color("36636b"),press)
  surface(x,y,w,h,on,tint)
  if on:
-  tile(x+3,y+h-5,w-6,3,Color("c87638"),Color.TRANSPARENT)
+  tile(x+3,y+h-5,w-6,3,Color("cd7021"),Color.TRANSPARENT)
   tile(x+4,y+1,w-8,2,Color("ffdf9a"),Color.TRANSPARENT)
  var col=INK if on else Color("ffc1b3") if danger else FG
  var id=SIGN.get(k,"")
@@ -221,15 +255,16 @@ func hub():
  var rewards=awards()
  var upgrades=lab_available().size()
  var points=g.run.lv()-1-s.skills.reduce(func(a,b):return a+b)
- var hints=["Локаций   %d"%g.cfg.places.size(),g.fort.stages[g.fort.s.level],"Места   %d / %d"%[kit.used(),kit.capacity()],"В очереди   %d"%g.life.s.queue.size(),"Качалки   %d / 5"%s.pumps.size(),"Доступно   %d"%upgrades,"В отряде   %d"%g.pack.owned(),"Очки   %d"%points,"Награды   %d"%tasks if tasks else "Путь   %d / 13"%s.quest,"Марта на базе" if g.radio.present() else "Марта   "+g.radio.eta(),"Боссы   %d / 15"%s.wins.size(),"Награды   %d"%rewards if rewards else "Три сезона",g.radio.fmt(s.mission.end-s.time) if g.radio.active() else "События","Заряды   %d"%g.bag.get("Заряды",0),"Рейд   "+g.radio.fmt(g.fort.remaining()),"Уровень   %d"%g.run.lv()]
- var flags=[not g.locator.grave().is_empty(),false,not kit.s.reserve.is_empty(),false,false,upgrades>0,false,points>0,tasks>0,g.radio.present(),false,rewards>0,g.radio.active(),false,g.fort.remaining()<g.cfg.day,false]
+ var hints=["Локаций   %d"%g.cfg.places.size(),g.fort.stages[g.fort.s.level],"Места   %d / %d"%[kit.used(),kit.capacity()],"В очереди   %d"%g.life.s.queue.size(),"Качалки   %d / 5"%s.pumps.size(),"Доступно   %d"%upgrades,"В отряде   %d"%g.pack.owned(),"Ранги   +%d"%g.run.available_ranks() if g.run.available_ranks()>0 else "Очки   %d"%points,"Награды   %d"%tasks if tasks else "Путь   %d / 13"%s.quest,"Марта на базе" if g.radio.present() else "Марта   "+g.radio.eta(),"Боссы   %d / 15"%s.wins.size(),"Награды   %d"%rewards if rewards else "Три сезона",g.radio.fmt(s.mission.end-s.time) if g.radio.active() else "События","Заряды   %d"%g.bag.get("Заряды",0),"Рейд   "+g.radio.fmt(g.fort.remaining()),"Уровень   %d"%g.run.lv()]
+ var flags=[not g.locator.grave().is_empty(),false,not kit.s.reserve.is_empty(),false,false,upgrades>0,false,points>0 or g.run.available_ranks()>0,tasks>0,g.radio.present(),false,rewards>0,g.radio.active(),false,g.fort.remaining()<g.cfg.day,false]
  for col in 4:
   var left=30+col*(bw+12)
-  var tint=[MINT,AMBER,BLUE,Color("e5b1ff")][col]
-  tile(left,70,bw,h-168,Color("101e31").lerp(tint,.043),Color(tint,.31))
+  var tint=[MINT,AMBER,BLUE,Color("e2d09a") if palette==0 else Color("ffb1b5")][col]
+  tile(left,70,bw,h-168,INK.lerp(PANEL,.54) if palette==0 else INK.lerp(tint,.053),Color(tint,.31))
   g.draw_texture_rect_region(ridges,Rect2(left,70,bw,67),Rect2(col*480,0,480,144))
-  g.text_b(Vector2(left+14,108),["Вылазка","База","Герой","Мир"][col],19,FG)
-  g.rect(Vector2(left+14,132),Vector2(bw-28,2),Color(tint,.61))
+  g.text_b(Vector2(left+14,104),["Вылазка","База","Герой","Мир"][col],20,FG)
+  g.rect(Vector2(left+15,115),Vector2(30,3),tint)
+  g.rect(Vector2(left+12,136),Vector2(bw-24,1),Color(tint,.28))
   for row in 4:
    var j=order[col*4+row]
    var id=links[j]
@@ -238,11 +273,14 @@ func hub():
    if row>0:g.rect(Vector2(left+15,y),Vector2(bw-30,1),FAINT)
    if reaction(id)>0:tile(left+5,y+3,bw-10,step-6,Color(tint,.16),Color.TRANSPARENT)
    var icon="helm" if id=="profile" else id
-   tile(left+10,cy-19,38,38,Color("081324").lerp(tint,.082),Color(tint,.35))
-   mark(icon,Vector2(left+29,cy),30,FG)
+   if palette==0:
+    tile(left+9,cy-20,40,40,Color(INK,.73),Color(tint,.22))
+   else:g.draw_circle(Vector2(left+29,cy),21,Color(tint,.105),true,-1,true)
+   if flags[j] and palette!=0:g.draw_arc(Vector2(left+29,cy),21,-PI*.55,PI*.72,28,tint,2,true)
+   mark(icon,Vector2(left+29,cy),29,tint if flags[j] else FG)
    g.text_b(Vector2(left+58,cy-2),names[j],16,FG)
    g.label(Vector2(left+58,cy+17),hints[j],14,AMBER if flags[j] else MUTED)
-   if flags[j]:mark("badge",Vector2(left+bw-16,cy-7),19,AMBER)
+   if flags[j]:g.draw_circle(Vector2(left+bw-14,cy-8),4,AMBER,true,-1,true)
    hot(left,70 if row==0 else y,bw,step+69 if row==0 else step,id)
  var y=h-80
  button(30,y,178,"Продолжить","",true,58)
@@ -255,20 +293,30 @@ func hub():
  iconbtn(w-88,y,"exit","title",false,58,58)
 func settings():
  var w=g.screen.x
- heading("Настройки","Управление и эффекты")
+ heading("Настройки","Помощь" if aids else "Управление")
+ button(w-502,7,183,"Тема  ·  "+THEMES[palette],"palette",false,46)
+ button(w-308,7,203,"Управление" if aids else "Помощь в игре","aids",aids,46)
  var bw=(w-76)/2
  var labels=["Сбор удержанием","Приоритет цели","Спокойная камера","Показывать урон","Крупные подсказки","Музыка и звуки"]
  var hints=["Удерживай ладонь для сбора рядом","Коснись врага, чтобы выбрать его","Без тряски и покачивания камеры","Числа и искры при попадании","Увеличить текст уведомлений","Все звуки игры"]
+ var keys=["hold_pick","lock_on","steady","numbers","big_notice","sound"]
+ var icons=["take","attack","camera","bolt","eye","sound"]
+ if aids:
+  keys=["smart","prioritize","chain","dodge_help","contrast","details"]
+  icons=["quick","map","wood","dash","eye","clock"]
+  labels=["Быстрое лечение","Целевой сбор","Серия сбора","Точный рывок","Высокий контраст","Подсказки кнопок"]
+  hints=["Выбирать лечение по размеру раны","Сначала собирать отмеченный ресурс","Показывать серию и время до сброса","Подсвечивать момент уклонения","Затемнить панели и выделить рамки","Показывать лечение и время рывка"]
  for i in 6:
   var x=30+(i%2)*(bw+16)
   var y=79+(i/2)*98
-  var key=["hold_pick","lock_on","steady","numbers","big_notice","sound"][i]
-  var on=g.run.s.sound if i==5 else g.extra[key]
-  tile(x,y,bw,87,PANEL)
-  mark(["take","attack","camera","bolt","eye","sound"][i],Vector2(x+31,y+33),29,accent())
+  var key=keys[i]
+  var on=g.run.s.sound if key=="sound" else g.extra[key]
+  tile(x,y,bw,87,PANEL,Color(MINT,.34) if on else FAINT)
+  g.draw_circle(Vector2(x+31,y+30),20,Color(MINT if on else MUTED,.11),true,-1,true)
+  mark(icons[i],Vector2(x+31,y+33),29,accent())
   g.text_b(Vector2(x+57,y+35),labels[i],18,FG)
   g.label(Vector2(x+21,y+67),hints[i],15,MUTED)
-  tile(x+bw-74,y+16,55,28,MINT if on else Color("526279"),Color.TRANSPARENT)
+  tile(x+bw-74,y+16,55,28,MINT if on else INK,MINT if on else MUTED)
   g.draw_circle(Vector2(x+bw-(33 if on else 60),y+30),10,INK if on else FG,true,-1,true)
   if on:mark("check",Vector2(x+bw-58,y+30),16,INK)
   hot(x,y,bw,87,"opt:"+key)
@@ -292,12 +340,16 @@ func bag():
   var i=kit.offset+j
   var filled=i<kit.stacks.size()
   var chosen=filled and kit.selected_stack==i
-  tile(x,y,dx-6,52,Color("453648") if chosen else PANEL if filled else Color("121d33"),AMBER if chosen else FAINT)
+  tile(x,y,dx-6,52,PANEL.lerp(AMBER,.22) if chosen else PANEL if filled else INK,AMBER if chosen else RIM if filled else FAINT)
+  if chosen:
+   g.rect(Vector2(x,y),Vector2(16,3),AMBER)
+   g.rect(Vector2(x+dx-22,y+49),Vector2(16,3),AMBER)
   if filled:
    var pair=kit.stacks[i]
    var hue=color(pair[0])
-   tile(x+3,y+9,3,34,hue,Color.TRANSPARENT)
-   item(pair[0],Vector2(x+dx*.42,y+25),39)
+   g.draw_circle(Vector2(x+dx*.42,y+25),21,Color(hue,.09),true,-1,true)
+   tile(x+7,y+46,dx-44,2,hue,Color.TRANSPARENT)
+   item(pair[0],Vector2(x+dx*.42,y+25),44)
    if kit.equipped(pair[0]) and kit.category!=5:mark("check",Vector2(x+dx-19,y+12),16,MINT)
    g.label(Vector2(x+dx-36,y+46),str(pair[1]),14,FG,31)
    hot(x,y,dx-6,52,"kit:slot:"+str(i))
@@ -371,9 +423,11 @@ func armory():
  button(347,411,192,"Открыть рюкзак","bag",false,48)
 func profile():
  tile(24,18,408,432,GLASS,RIM)
+ g.rect(Vector2(24,18),Vector2(6,58),MINT)
+ for j in 4:g.rect(Vector2(335+j*17,47),Vector2(11,11),AMBER if j==g.run.s.look else RIM)
  var x=48
  mark("helm",Vector2(x+17,52),39,AMBER)
- g.text_b(Vector2(x+48,64),"Персонаж",32,FG)
+ g.text_b(Vector2(x+48,64),"Выживший",30,FG)
  g.label(Vector2(x,101),"Позывной   /   до 16 символов",16,MUTED)
  button(x,193,357,"Облик    /    "+["Следопыт","Странник","Полярник","Фантом"][int(g.run.s.look)]+"    >","look")
  button(x,260,357,"Цвет глаз    /    "+["Лёд","Солнце","Мята","Вишня"][int(g.extra.lens)]+"    >","lens")
@@ -429,21 +483,24 @@ func action_pad(p,r,key,lit=false,dim=false):
  var press=1. if lit and primary else reaction(key)
  var radius=r*(.84 if minimal() else .93)-press*3.
  var fg=INK if primary else MUTED if dim else MINT if lit else FG
- var bg=AMBER if primary else GLASS.lerp(Color("276268ee"),press)
+ var bg=AMBER if primary else GLASS.lerp(PANEL,press)
+ if palette==0:
+  bg=Color(INK,.76) if primary else Color(INK,.68)
+  fg=AMBER if primary and lit else FG if primary else fg
  g.draw_circle(p+Vector2(0,2),radius+1,Color("02111b45"),true,-1,true)
  g.draw_circle(p,radius,bg,true,-1,true)
- var rim=Color("ffdaa2") if primary else MINT if lit else Color("dfedff58")
+ var rim=AMBER if primary else MINT if lit else Color("dfedff58")
  g.draw_arc(p,radius-1,0,TAU,56,rim,2.4 if lit else 1.3,true)
  if primary:
   for j in 4:
    var a=j*PI*.5
    g.draw_arc(p,radius+4,a-.27,a+.27,12,AMBER,2,true)
- mark(key,p,radius*.99,fg)
+ mark(key,p,radius*(1.16 if palette==0 else .99),fg)
  var progress=0.
  if key=="take" and g.pick_id>=0:progress=g.pick_time/g.cfg.focus.pick_interval
  if key=="dash":progress=g.dash_cd/g.dash_period
  if primary:progress=g.cooldown/maxf(.01,g.attack_period)
- if progress>0:g.draw_arc(p,radius-4,-PI/2,-PI/2+TAU*minf(1.,progress),48,Color("95431a") if primary else AMBER,3,true)
+ if progress>0:g.draw_arc(p,radius-4,-PI/2,-PI/2+TAU*minf(1.,progress),48,AMBER if palette==0 or not primary else Color("95431a"),3,true)
  hot(p.x-r,p.y-r,2*r,2*r,key)
 func belt(w,h):
  var visible=[]
@@ -471,12 +528,31 @@ func hud(w,h):
   var selected=nav[i]=="camera" and g.view.tactical
   mark(nav[i],Vector2(x+27,37),28-3*reaction(nav[i]),AMBER if nav[i]=="hub" else MINT if selected else FG)
   hot(x,12,54,50,nav[i])
- var heal=g.bag.get("Аптечка",0)+g.bag.get("Бинт",0)+g.bag.get("Ягоды",0)>0
- var reach=g.cfg.reach+12+g.run.s.tech[6]*15+g.run.s.skills[3]*5
+ var remedy=g.medicine()
+ var heal=not remedy.is_empty() and g.hp<g.max_health()
  action_pad(Vector2(w-99,h-94),59,"attack",g.held>=0)
- action_pad(Vector2(w-218,h-73),42,"take",g.nearest(g.resources,g.hero,reach)!=null)
+ var pickup=g.pickup_target()
+ action_pad(Vector2(w-218,h-73),42,"take",pickup!=null)
  action_pad(Vector2(w-191,h-167),40,"dash",g.dash>0,g.life.s.energy<12 and g.run.danger_time()==INF)
  action_pad(Vector2(w-83,h-211),38,"quick",heal and g.hp<g.max_health()*.5,not heal)
+ if g.extra.details:
+  if heal:
+   var value=ceili(minf(g.max_health()-g.hp,g.life.effects[remedy][2]+4*g.run.s.tech[14]))
+   tile(w-113,h-193,60,23,INK,FAINT)
+   mark(item_id(remedy),Vector2(w-101,h-182),17,FG)
+   g.label(Vector2(w-92,h-176),"+%d"%value,14,MINT)
+  if g.dash_cd>0:
+   tile(w-214,h-148,46,22,INK,FAINT)
+   g.label(Vector2(w-214,h-132),"%.1f"%g.dash_cd,14,AMBER,46)
+  if pickup:
+   var id=pickup.id
+   item(g.cfg.items[id] if id<5 else g.cfg.materials[g.place],Vector2(w-240,h-98),21)
+ if g.extra.dodge_help and g.dash_cd<=0 and g.run.danger_time()<=g.focus.info.perfect_window:
+  g.draw_arc(Vector2(w-191,h-167),38,0,TAU,48,MINT,4,true)
+ if g.extra.chain and g.chain_count>0:
+  var cx=w-218
+  for j in 5:g.draw_circle(Vector2(cx-26+j*13,h-36),4,MINT if j<g.chain_count else INK,true,-1,true)
+  meter(cx-31,h-27,62,3,g.chain_left/6.,MINT)
  belt(w,h)
  var a=kit.s.gun
  var name=kit.weapons[a][0] if a>=0 else "Импульс"

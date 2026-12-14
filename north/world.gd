@@ -6,6 +6,8 @@ var hp=100.0
 var resources=[]
 var mobs=[]
 var kills=0
+var chain_count=0
+var chain_left=0.
 var clock=0.0
 var cooldown=0.0
 var invul=0.0
@@ -29,10 +31,10 @@ var dash=0.0
 var dash_cd=0.0
 var dash_period=1.9
 var dash_dir=Vector2.ZERO
-const GOLD=Color("ffbd72")
-const INK=Color("0c1527")
+const GOLD=Color("ffb757")
+const INK=Color("09181d")
 const WHITE=Color("f1f7f4")
-const PANEL=Color("1b2b44ef")
+const PANEL=Color("183139ef")
 var focus=preload("res://field_controls.gd").new()
 var pick_id=-1
 var pick_time=0.
@@ -67,6 +69,7 @@ func _ready():
  kit.gear.append_array(life.config.clothing.keys())
  ui.items.merge(life.config.symbols)
  fort.init(self)
+ extra.merge({"smart":true,"prioritize":true,"chain":true,"dodge_help":true,"contrast":false,"details":true})
  ui.init(self)
  add_child(ui.notice_view)
  ui.notice_view.hide()
@@ -81,6 +84,8 @@ func _ready():
 
  farm()
 func farm():
+ chain_left=0.
+ chain_count=0
  focus.reset()
  locator.cached=null
  resources.clear()
@@ -116,6 +121,7 @@ func tell(t):
  notice=t
  until=Time.get_ticks_msec()+1850
 func collect(o):
+ if not o in resources:return
  if hero.distance_to(o.pos)>cfg.reach+12+run.s.tech[6]*15+run.s.skills[3]*5:
   tell("Подойди ближе")
   return
@@ -138,7 +144,21 @@ func collect(o):
  tone(3)
  view.land.remove(o.key)
  resources.erase(o)
- tell(key+" +"+str(n))
+ chain_count+=1
+ chain_left=6.
+ var note=key+" +"+str(n)
+ if chain_count==5:
+  life.s.energy=minf(100.,life.s.energy+8.)
+  run.practice(0)
+  var bonus=5+run.benefit(0)
+  life.s.xp+=bonus
+  note+="    ·    +8 энергии, +%d опыта"%bonus
+  chain_count=0
+  chain_left=0.
+  tone(3)
+ elif extra.chain:note+="    ·    Серия %d / 5"%chain_count
+ kit.stash_extra()
+ tell(note)
  radio.s.scout+=1
  radio.progress(2)
  story.progress("loot")
@@ -153,8 +173,36 @@ func nearest(list,point,r):
    r=d
    result=o
  return result
+func pickup_target():
+ var reach=cfg.reach+12+run.s.tech[6]*15+run.s.skills[3]*5
+ var tracked=locator.current()
+ if extra.prioritize and tracked.begins_with("res"):
+  var id=int(tracked.substr(3))
+  var preferred=null
+  var distance=reach*reach
+  for o in resources:
+   if o.id!=id:continue
+   var d=hero.distance_squared_to(o.pos)
+   if d<distance:
+    preferred=o
+    distance=d
+  if preferred:return preferred
+ return nearest(resources,hero,reach)
+func medicine():
+ var missing=max_health()-hp
+ var best=""
+ var score=INF
+ for key in ["Аптечка","Бинт","Ягоды"]:
+  if bag.get(key,0)<1:continue
+  if not extra.smart:return key
+  var heal=life.effects[key][2]+4*run.s.tech[14]
+  var cost=heal-missing if heal>=missing else 1000.-heal
+  if cost<score:
+   score=cost
+   best=key
+ return best
 func gather():
- var o=nearest(resources,hero,cfg.reach+12+run.s.tech[6]*15+run.s.skills[3]*5)
+ var o=pickup_target()
  if o: collect(o)
  else: tell("Подойди к дереву, камню или ящику")
 func attack():
@@ -162,6 +210,8 @@ func attack():
  run.attack()
 func tick(dt):
  clock+=dt
+ chain_left=maxf(0.,chain_left-dt)
+ if chain_left<=0:chain_count=0
  extra.guard=maxf(0,extra.get("guard",0.)-dt)
  life.tick(self,dt)
  cooldown-=dt
@@ -177,7 +227,7 @@ func tick(dt):
   pick_time-=dt
   if pick_time<=0:
    pick_time=cfg.focus.pick_interval
-   var nearby=nearest(resources,hero,cfg.reach+12+run.s.tech[6]*15+run.s.skills[3]*5)
+   var nearby=pickup_target()
    if nearby:collect(nearby)
  if held>=0:attack()
  routes.sector()
@@ -188,6 +238,7 @@ func tick(dt):
   run.death()
   go("dead")
   store()
+var mastery_origin="skills"
 var origin_book="hub"
 func go(s):
  if s=="" and extra.has("defeat"):s="dead"
@@ -199,11 +250,13 @@ func go(s):
   view.change_outfit()
  if radio.s!=null:radio.update_time()
  if s!=page:base.reset_tools()
+ if s=="mastery":mastery_origin=page if page in ["skills","tasks"] else "skills"
  if s=="base":
   base.pointer=-1
   base.choosing=false
   base.hover=-1
   if base.selection>=0:base.wing=base.selection>=200
+ if s=="settings":ui.aids=false
  if s=="map":radio.map_tab=place/8
  if s=="local":until=0.
  if s=="pets":pack.open()
@@ -212,7 +265,10 @@ func go(s):
  if s=="profile":
   ui.input.text=extra.nick
   ui.profile_note=""
- if s=="craft" and s!=page:life.show_station(self,0)
+ if s=="craft" and s!=page:
+  life.from_stock=false
+  life.show_station(self,0)
+ if s!="craft":life.from_stock=false
  if s=="bag":
   kit.discard=false
   kit.assign=false
@@ -248,10 +304,18 @@ func action(k):
  if k=="unlock":
   focus.target=null
   return
+ if k=="palette" and page=="settings":
+  extra.palette=(ui.palette+1)%3
+  ui.apply_palette()
+  store()
+  return
+ if k=="aids":
+  ui.aids=not ui.aids
+  return
  if k.begins_with("opt:"):
   var key=k.substr(4)
   if key=="sound":run.s.sound=not run.s.sound
-  elif key in ["hold_pick","steady","lock_on","numbers","big_notice"]:extra[key]=not extra[key]
+  elif key in ["hold_pick","steady","lock_on","numbers","big_notice","smart","prioritize","chain","dodge_help","contrast","details"]:extra[key]=not extra[key]
   if not extra.lock_on:focus.target=null
   if extra.steady:view.kick=0.
   store()
@@ -381,11 +445,10 @@ func action(k):
   run.act(k.substr(1))
   return
  if k=="quick":
-  for key in ["Аптечка","Бинт","Ягоды"]:
-   if bag.get(key,0)>0:
-    life.consume(self,key)
-    return
-  tell("Нет лекарств и ягод")
+  if hp>=max_health():return tell("Здоровье уже полное")
+  var remedy=medicine()
+  if remedy.is_empty():return tell("Нет лекарств и ягод")
+  life.consume(self,remedy)
   return
  if k.begins_with("b:"):
   base.act(self,k.substr(2))
@@ -569,6 +632,10 @@ func _draw():
    if page=="story":
     story.draw()
     return
+   if page=="garden":
+    base.farm_panel(self)
+    toast(w,h)
+    return
    if page=="estate":
     base.estate(self)
     toast(w,h)
@@ -656,6 +723,8 @@ func parent_page():
   "trail":return trail.back
   "story":return story.back
   "estate":return "base"
+  "garden":return "estate"
+  "mastery":return mastery_origin
   "projects":return "tasks"
   "local":return "map"
   "book":return origin_book
@@ -668,10 +737,11 @@ func text_b(at,t,n,col):
 func home_screen(w,h):
  var x=round(w*.068)
  var y=round(h*.5)
- var a=Color("06131dfc")
- var b=Color("06131d00")
+ var a=Color(ui.INK,.99)
+ var b=Color(ui.INK,0.)
  rect(Vector2.ZERO,Vector2(w*.21,h),a)
  draw_polygon(PackedVector2Array([Vector2(w*.21,0),Vector2(w*.65,0),Vector2(w*.53,h),Vector2(w*.21,h)]),PackedColorArray([a,b,b,a]))
+ if not extra.contrast:draw_texture_rect_region(ui.chart,Rect2(0,0,w*.4,h),Rect2(0,0,575,720),Color(ui.MINT,.095))
  if page=="profile":
   ui.profile()
   return
@@ -679,11 +749,15 @@ func home_screen(w,h):
  text_b(Vector2(x+42,y-175),"ПОЛЯРНАЯ ЗОНА",15,ui.MINT)
  ui.tile(x+217,y-198,84,32,ui.GLASS,ui.RIM)
  label(Vector2(x+217,y-176),str(ProjectSettings.get_setting("application/config/version")),16,WHITE,84)
+ rect(Vector2(x,y-155),Vector2(330,1),Color(ui.MINT,.31))
  text_b(Vector2(x-3,y-91),"МЁРТВЫЙ",67,WHITE)
- text_b(Vector2(x-6,y-10),"СЕВЕР",98,GOLD)
+ text_b(Vector2(x-6,y-10),"СЕВЕР",98,ui.AMBER)
+ if ui.palette==0:
+  for dy in [-114,-46]:rect(Vector2(x, y+dy),Vector2(324,2),Color(ui.INK,.75))
  if disk.recovered_from!="":label(Vector2(x,y+5),"Восстановлено из резервной копии",14,ui.MINT)
  ui.tile(x,y+14,336,71,ui.GLASS,ui.RIM)
  ui.rank_ring(Vector2(x+35,y+49))
+ ui.meter(x+70,y+76,246,3,1. if run.lv()>=50 else fmod(life.s.xp,120.)/120.,ui.MINT)
  var name=extra.nick if extra.nick else "Новый выживший"
  var n=18
  while n>12 and bold.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x>258:n-=1
@@ -697,7 +771,7 @@ func game_hud(w,h):
 func joystick(h):
  var j=origin if joy>=0 else Vector2(124,h-103)
  var active=joy>=0
- draw_circle(j,58,Color("06162274" if active else "06162251"),true,-1,true)
+ draw_circle(j,58,Color(ui.INK,.52 if active else .34),true,-1,true)
  draw_arc(j,58,0,TAU,64,Color("ffffff65"),1.5,true)
  if axis.length()>.1:draw_arc(j,58,axis.angle()-.45,axis.angle()+.45,14,ui.MINT,3,true)
  draw_circle(j+axis*40,22,Color("e7f4f5ce" if active else "eff8f7a6"),true,-1,true)

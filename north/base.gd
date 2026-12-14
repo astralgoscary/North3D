@@ -74,10 +74,11 @@ func garden(g,t,now):
   t.watered=false
   g.tell("Посеяно • полив ускорит рост")
  elif t.time<=now:
-  g.add("Ягоды",int(cfg.harvest))
+  g.run.practice(4)
+  g.add("Ягоды",int(cfg.harvest)+g.run.benefit(4))
   g.add("Семена",1)
   t.time=0
-  g.tell("Ягоды +%d   •   Семена +1"%cfg.harvest)
+  g.tell("Ягоды +%d   •   Семена +1"%(cfg.harvest+g.run.benefit(4)))
  elif t.get("watered",false):g.tell("До урожая %d с"%ceil(t.time-now))
  elif g.bag.get("Вода",0)<1:g.tell("Для полива нужна вода")
  else:
@@ -100,6 +101,23 @@ func caption(t,now):
   "Генератор":return "Мастерская"
  return "Использовать"
 func act(g,k):
+ if k.begins_with("tend:"):return tend(g,int(k.substr(5)))
+ if k=="farmplan" and g.page=="garden":
+  g.go("estate")
+  return act(g,"plan:2")
+ if k=="restock" and g.page=="chest":
+  var box=find(g,selection)
+  if not box or box.hp<=0 or box.name!="Сундук":return
+  var moved=0
+  for key in box.stock.keys():
+   if g.kit.family(key)!=4 or key=="Монеты" or key in g.kit.s.belt:continue
+   var n=mini(99-int(box.stock[key]),int(g.bag.get(key,0)))
+   if n<=0:continue
+   g.add(key,-n)
+   box.stock[key]+=n
+   moved+=n
+  if moved:g.store()
+  return g.tell("В сундук   +%d"%moved if moved else "Нет подходящих материалов")
  if k=="plans" and g.page=="estate":
   plan_page=1-plan_page
   return
@@ -212,6 +230,7 @@ func draw(g):
  var w=g.screen.x
  if g.page=="chest":
   var stock=find(g,selection).stock
+  g.btn(w-245,8,150,"Доложить","b:restock",false,46)
   for side in 2:
    var source=g.bag if side==0 else stock
    var ui=g.ui
@@ -449,5 +468,72 @@ func estate(g):
   g.label(Vector2(left+70,y+59),layouts[i][1],15,ui.MUTED)
   g.label(Vector2(w-166,y+46),"%d дер.  ›"%bill,17,tint,126)
   ui.hot(left+7,y,w-left-37,80,"b:plan:"+str(i))
- var width=(w-90)/4.
- for i in 4:ui.button(30+i*(width+10),401,width,["План базы","Оборона","Мастерская","Войти в 3D"][i],["base","shield","craft","shelter"][i],i==3,56)
+ var width=(w-100)/5.
+ for i in 5:ui.button(30+i*(width+10),401,width,["План базы","Оборона","Ферма","Мастерская","Войти в 3D"][i],["base","shield","garden","craft","shelter"][i],i==4,56)
+
+# Each operation works on the same plots as a manual tap. Re-evaluate on
+# activation so a timer that expired since the last draw cannot be watered.
+func plots(g,now):
+ var rows=[[],[],[],[]]
+ for b in g.extra.blocks.values():
+  if b.hp<=0:continue
+  if b.name=="Колодец" and b.time<=now:rows[0].append(b)
+  if b.name!="Огород":continue
+  if b.time==0:rows[1].append(b)
+  elif b.time<=now:rows[3].append(b)
+  elif not b.get("watered",false):rows[2].append(b)
+ return rows
+func tend(g,op):
+ if g.page!="garden" or op<0 or op>3:return
+ var now=Time.get_unix_time_from_system()
+ var group=plots(g,now)[op]
+ if not group.size():return g.tell("Сейчас нет работы")
+ var needed=["","Семена","Вода",""][op]
+ if needed and g.bag.get(needed,0)<group.size():return g.tell("Для всех грядок нужно   ·   %s × %d"%[needed,group.size()])
+ for b in group:
+  if op==0:
+   g.add("Вода",3)
+   b.time=now+120
+  else:garden(g,b,now)
+ g.kit.stash_extra()
+ g.store()
+ g.tell(["Вода +%d"%(3*group.size()),"Засеяно грядок   ·   %d"%group.size(),"Полито грядок   ·   %d"%group.size(),"Ягоды +%d     Семена +%d"%[(int(g.life.config.harvest)+g.run.benefit(4))*group.size(),group.size()]][op])
+func farm_panel(g):
+ var ui=g.ui
+ var w=g.screen.x
+ var now=Time.get_unix_time_from_system()
+ var rows=plots(g,now)
+ var beds=0
+ var growing=0
+ var eta=INF
+ for b in g.extra.blocks.values():
+  if b.name!="Огород" or b.hp<=0:continue
+  beds+=1
+  if b.time>now:
+   growing+=1
+   eta=minf(eta,b.time-now)
+ ui.heading("Ферма","Грядки   %d    /    Растёт   %d    /    Готово   %d"%[beds,growing,rows[3].size()])
+ for j in 3:
+  var k=["Семена","Вода","Ягоды"][j]
+  ui.item(k,Vector2(w-384+97*j,31),26)
+  g.label(Vector2(w-364+97*j,37),str(int(g.bag.get(k,0))),16,ui.FG)
+ var width=(w-76)*.5
+ for i in 4:
+  var x=30+(i%2)*(width+16)
+  var y=77+i/2*147
+  var n=rows[i].size()
+  var title=["Колодцы","Пустые грядки","Без полива","Созревшие грядки"][i]
+  var note=["Вода × 3 каждые 2 минуты","1 семя на грядку","Рост быстрее на 90 секунд","%d ягод и 1 семя с грядки"%(int(g.life.config.harvest)+g.run.benefit(4))][i]
+  var text=["Взять воду   +%d"%(3*n),"Засеять   ·   Семена × %d"%n,"Полить   ·   Вода × %d"%n,"Собрать урожай"][i]
+  var ready=n>0 and (i==0 or i==3 or g.bag.get("Семена" if i==1 else "Вода",0)>=n)
+  ui.tile(x,y,width,134,ui.PANEL,ui.RIM)
+  ui.item(["Вода","Семена","Фляга","Ягоды"][i],Vector2(x+38,y+40),41)
+  g.text_b(Vector2(x+75,y+32),title,18,ui.FG)
+  g.label(Vector2(x+75,y+56),note,15,ui.MUTED)
+  g.text_b(Vector2(x+width-63,y+45),str(n),21,ui.MINT if n else ui.MUTED)
+  if n:ui.button(x+13,y+73,width-26,text,"b:tend:"+str(i),ready,48)
+  else:g.label(Vector2(x,y+105),"Ожидание урожая" if i==3 and growing else "Нет воды для сбора" if i==0 else "Нужна грядка" if not beds else "Нет работы",16,ui.MUTED,width)
+ ui.button(30,389,183,"Штаб","estate",false,57)
+ ui.button(224,389,204,"План фермы","b:farmplan",false,57)
+ ui.button(w-239,389,209,"Мастерская","craft",false,57)
+ if growing:g.label(Vector2(430,424),"Созреет через   "+g.radio.fmt(eta),16,ui.MINT,w-673)

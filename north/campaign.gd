@@ -73,7 +73,8 @@ func init(game):
  g.extra["run"]=s
 func load_state():
  s.merge(g.extra.run,true)
- for key in ["wins","pumps","visited","orders"]:
+ s.merge({"practice":[0,0,0,0,0,0],"grades":[0,0,0,0,0,0]})
+ for key in ["wins","pumps","visited","orders","grades","practice"]:
   s[key]=s[key].map(func(i):return int(i))
  for key in ["step","pet","quest","claimed"]:s[key]=int(s[key])
  while s.tech.size()<c.tech.size():s.tech.append(0)
@@ -140,7 +141,9 @@ func hit(e,n,by_pet=false):
  g.story.progress("kill")
  g.radio.kill(e.pos)
  g.routes.add(1)
- if by_pet:g.routes.add(3)
+ if by_pet:
+  practice(2)
+  g.routes.add(3)
  g.routes.add(7,(2 if g.pack.model()==0 else 1)+g.pack.perk(6))
  if e.pos.distance_to(rig)<240:g.radio.progress(12)
  g.radio.progress(15)
@@ -243,7 +246,7 @@ func tick(dt):
  if following:pet=g.view.land.collide(pet,.2)
  if victim and pet_cd<=0 and pet.distance_to(victim.pos)<32:
   g.radio.progress(14)
-  hit(victim,(6+4*s.tech[47+g.pack.model()%4]+3*s.tech[12]+(8 if g.bag.get("Амулет",0)>0 else 0)+int(g.pack.level())*3+g.pack.perk(1))*(2 if g.pack.model()==1 else 1),true)
+  hit(victim,(6+4*s.tech[47+g.pack.model()%4]+3*s.tech[12]+(8 if g.bag.get("Амулет",0)>0 else 0)+int(g.pack.level())*3+g.pack.perk(1)+benefit(2))*(2 if g.pack.model()==1 else 1),true)
   pet_cd=.78-g.pack.perk(7)
  for e in g.mobs.duplicate():
   var d=e.pos.distance_to(h)
@@ -311,6 +314,7 @@ func act(key):
  var i=int(p[1])
  var n=g.bag
  match p[0]:
+  "rank":return promote(i)
   "horde":
    horde.command(i)
    return
@@ -387,6 +391,8 @@ func card(i,name,sub,k="",on=false):
  var ui=g.ui
  ui.tile(x,y-9,w,71,ui.PANEL,ui.AMBER if on else ui.FAINT)
  var symbol={"skills":"skills","oil":"oil","tasks":"tasks","trade":"trade","vendor":"vendor"}.get(g.page,"star")
+ if g.page=="tasks" and i<4:symbol=["map","attack","take","craft"][i]
+ if g.page=="skills" and i<4:symbol=["vital","attack","craft","take"][i]
  if g.page=="trade" and i<8:symbol=ui.item_id(goods[i])
  ui.mark(symbol,Vector2(x+30,y+25),28,ui.AMBER if on else ui.accent())
  var font_size=17
@@ -488,6 +494,7 @@ func map_progress():
  g.text_b(Vector2(pump_x+35,421),"Качалка",16,ui.FG)
  g.label(Vector2(pump_x+13,444),"Запущена" if pumping else "Жёлтая стрелка",14,shade)
 func menu():
+ if g.page=="mastery":return mastery()
  if g.page=="projects":
   projects_menu()
   return
@@ -544,8 +551,8 @@ func menu():
    var claimable=not done and s.daily[i]>=need_count
    var detail="Забрать 20 монет" if claimable else "Сегодня   %d / %d    ·    20 монет"%[s.daily[i],need_count]
    card(i+1,["Победи 10 врагов","Собери 5 ресурсов","Создай предмет"][i],"Получено" if done else detail,"" if done else "ctasks:"+str(i),claimable)
-  g.ui.button(g.screen.x-580,265,213,"Последний рейс","plot:open",false,52)
   progress_panel("Путь   %d / 13"%q,"Задания на сегодня   %d / 3"%s.orders.size(),q/13.,["map","craft"],["Карта","Мастерская"])
+  g.ui.button(g.screen.x-580,265,213,"Последний рейс","plot:open",false,52)
   var count=0
   for row in projects:
    if not row[0] in s.projects and project_value(row[0])>=row[4]:count+=1
@@ -556,6 +563,9 @@ func menu():
   g.btn(34,402,300,"Обмен • 2 детали → 5 монет","ctrade:8",true)
  var caption={"tasks":"Задания","skills":"Навыки","oil":"Нефтедобыча","trade":"Рынок","pass":"Пропуск","vendor":"Торговец","radio":"Эфир"}.get(page,"")
  g.ui.heading(caption,g.radio.clock() if page=="radio" else title)
+ if page in ["skills","tasks"]:
+  var ranks=available_ranks()
+  g.ui.button(g.screen.x-309,7,211,"Мастерство"+("   +%d"%ranks if ranks else ""),"mastery",ranks>0,46)
 func progress_panel(name,note,fraction,actions,labels,y=250):
  var ui=g.ui
  var w=g.screen.x-68
@@ -699,3 +709,52 @@ func projects_menu():
   if not paid:ui.hot(x,y,w,step-7,"project:"+str(i) if ready else row[7])
  ui.button(32,g.screen.y-70,224,"К заданиям","tasks",false,50)
  g.label(Vector2(280,g.screen.y-39),"Коснись задания, чтобы открыть нужный раздел или забрать награду.",15,ui.MUTED)
+
+# Each rank is earned through play and applied once, on explicit claim.
+const PRACTICE=[
+ ["Следопыт","wood","Серии из 5 сборов",[1,6,20],"+%d опыта за серию",3],
+ ["Акробат","dash","Точные рывки",[1,5,16],"+%d энергии за точный рывок",2],
+ ["Кинолог","pets","Победы питомца",[3,15,45],"+%d к урону питомца",2],
+ ["Мастер","craft","Заказы выполнены",[3,12,40],"−%d%% времени изготовления",4],
+ ["Фермер","Ягоды","Собрано грядок",[2,10,30],"+%d ягод с грядки",1],
+ ["Связист","radio","События завершены",[1,5,15],"+%d монет за событие",5]
+]
+func practice(i):s.practice[i]=mini(int(s.practice[i])+1,PRACTICE[i][3][-1])
+func grade(i):return int(s.grades[i])
+func benefit(i):return grade(i)*PRACTICE[i][5]
+func earned(i):return grade(i)<3 and s.practice[i]>=PRACTICE[i][3][grade(i)]
+func available_ranks():
+ var count=0
+ for i in 6:count+=int(earned(i))
+ return count
+func promote(i):
+ if g.page!="mastery" or i<0 or i>=6 or not earned(i):return
+ s.grades[i]=grade(i)+1
+ g.store()
+ g.tone(3)
+func mastery():
+ var ui=g.ui
+ var w=g.screen.x
+ ui.heading("Мастерство","Ранги   %d / 18"%s.grades.reduce(func(a,b):return a+b))
+ ui.button(w-286,7,184,"К навыкам","skills",false,46)
+ var width=(w-84.)/3
+ for i in 6:
+  var row=PRACTICE[i]
+  var x=30+(i%3)*(width+12)
+  var y=77+(i/3)*191
+  var rank=grade(i)
+  var ready=earned(i)
+  var goal=row[3][mini(rank,2)]
+  var tint=ui.AMBER if ready else ui.MINT
+  ui.tile(x,y,width,178,ui.PANEL,tint if ready else ui.RIM)
+  ui.mark(row[1],Vector2(x+31,y+30),31,ui.FG)
+  g.text_b(Vector2(x+58,y+37),row[0],19,ui.FG)
+  for j in 3:
+   var pos=Vector2(x+width-59+j*16,y+29)
+   g.draw_colored_polygon(PackedVector2Array([pos+Vector2(0,-7),pos+Vector2(6,0),pos+Vector2(0,7),pos+Vector2(-6,0)]),ui.MINT if j<rank else ui.AMBER if ready and j==rank else ui.RIM)
+  g.label(Vector2(x+15,y+68),row[2],15,ui.MUTED)
+  g.label(Vector2(x+width-84,y+68),"%d / %d"%[mini(s.practice[i],goal),goal],15,tint,78)
+  ui.meter(x+16,y+80,width-32,5,float(s.practice[i])/goal,tint)
+  g.label(Vector2(x+14,y+111),row[4]%(mini(rank+1,3)*row[5]),15,ui.FG)
+  if ready:ui.button(x+13,y+122,width-26,"Получить ранг "+str(rank+1),"crank:"+str(i),true,46)
+  else:g.label(Vector2(x,y+151),"Высший ранг" if rank==3 else "Следующий ранг   ·   %d"%(rank+1),16,ui.MINT if rank==3 else ui.MUTED,width)

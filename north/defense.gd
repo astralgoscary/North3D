@@ -71,17 +71,24 @@ func draw():
  g.rect(Vector2(52,238),Vector2(width,10),Color("d96543"))
  g.rect(Vector2(52,238),Vector2(width*minf(1.0,float(strength())/power()),10),ui.MINT)
  g.label(Vector2(52,300),s.last,16,ui.AMBER)
- g.label(Vector2(52,338),"Сначала защищайте периметр.",16,ui.MUTED)
+ var shortage=power()-strength()
+ g.label(Vector2(52,338),"До полной защиты   ·   %d"%shortage if shortage>0 else "Запас защиты   +%d"%(-shortage),17,ui.AMBER if shortage>0 else ui.MINT)
  var x=w*.53
+ ui.tile(x-10,82,w-x-20,292,ui.PANEL)
+ x+=12
  var bill=costs()
  g.text_b(Vector2(x,120),"Улучшение • "+stages[min(3,s.level+1)] if s.level<3 else "Убежище укреплено",21,ui.FG)
  var i=0
  for k in bill:
-  ui.item(k,Vector2(x+15,163+i*45),25)
+  ui.item(k,Vector2(x+15,149+i*37),25)
   var have=g.bag.get(k,0)
-  g.label(Vector2(x+46,170+i*45),"%s     %d / %d"%[k,have,bill[k]],18,ui.MINT if have>=bill[k] else ui.FG)
+  g.label(Vector2(x+46,156+i*37),"%s     %d / %d"%[k,have,bill[k]],18,ui.MINT if have>=bill[k] else ui.FG)
   i+=1
- if s.level<3:ui.button(x,350,300,"Улучшить","fortify",true)
- ui.button(30,395,210,"Строительство","base")
- ui.button(249,395,212,"В убежище","shelter",true)
- ui.button(472,395,220,"Орда  •  "+g.run.horde.eta(),"horde",true)
+ if s.level<3:ui.button(x,303,w-x-49,"Улучшить","fortify",true)
+ else:
+  ui.mark("shield",Vector2(x+53,207),78,ui.MINT)
+  g.label(Vector2(x+112,214),"Высший уровень",19,ui.MINT)
+  ui.button(x,303,w-x-49,"В штаб","estate",false)
+ var span=(w-96.)/4
+ for j in 4:
+  ui.button(30+(span+12)*j,395,span,["Строительство","В убежище","Штаб","Орда  ·  "+g.run.horde.eta()][j],["base","shelter","estate","horde"][j],j==1 or (j==3 and g.run.horde.active()))

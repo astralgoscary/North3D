@@ -60,6 +60,8 @@ func advance(dt):
    incoming=-1.
    if g.hp>0 and g.dash>0 and g.extra.get("guard",0)<=0:
     counter=info.reward_time
+    g.run.practice(1)
+    g.life.s.energy=minf(100.,g.life.s.energy+6.+g.run.benefit(1))
     g.tone(3)
     g.tell("Точный рывок  ·  Следующий удар +%d%%"%roundi(info.extra_damage*100))
 func bonus():
